@@ -76,6 +76,14 @@ struct CutMesh
 	/// <returns>表面積</returns>
 	float SurfaceArea(bool excludeCap = true) const;
 
+	/// <summary>
+	/// つながっていないかたまりごとに分ける（1つのモデルに並んだ建物を、1棟ずつにする）
+	/// ・同じ位置の頂点を共有する三角形は、同じかたまりとみなす
+	/// ・真上から見て別のかたまりの内側にあり、高さが重なるかたまり（屋上の部品など）は、本体へまとめる
+	/// </summary>
+	/// <returns>かたまりごとのメッシュ。座標は元のまま</returns>
+	std::vector<CutMesh> SplitIslands(void) const;
+
 	// MeshCollider::Setup(vertices, indices) に渡せる形へ変換する
 	void ToPositionsAndIndices(std::vector<Vector3>& outPositions, std::vector<unsigned int>& outIndices) const;
 

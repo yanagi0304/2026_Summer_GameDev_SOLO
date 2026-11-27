@@ -1,5 +1,154 @@
 #include "CutMesh.h"
 
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <numeric>
+#include <tuple>
+
+namespace
+{
+	// この距離より近い頂点は、同じ位置とみなす（法線やUVの違いで分かれた頂点をつなぐ）
+	constexpr float WELD_SIZE = 0.01f;
+
+	// かたまりが別のかたまりの部品かを調べるときの余裕
+	constexpr float CONTAIN_MARGIN = 0.1f;
+
+	// グループの代表番号を返す（Union-Find）
+	size_t FindRoot(std::vector<size_t>& parent, size_t i)
+	{
+		while (parent[i] != i) {
+			parent[i] = parent[parent[i]];
+			i = parent[i];
+		}
+		return i;
+	}
+
+	void Unite(std::vector<size_t>& parent, size_t a, size_t b)
+	{
+		parent[FindRoot(parent, a)] = FindRoot(parent, b);
+	}
+
+	// かたまりを囲む箱
+	struct Bounds
+	{
+		Vector3 minPos;
+		Vector3 maxPos;
+		bool valid = false;
+
+		void Add(const Vector3& p)
+		{
+			if (!valid) {
+				minPos = p;
+				maxPos = p;
+				valid = true;
+				return;
+			}
+
+			minPos.x = (std::min)(minPos.x, p.x);
+			minPos.y = (std::min)(minPos.y, p.y);
+			minPos.z = (std::min)(minPos.z, p.z);
+			maxPos.x = (std::max)(maxPos.x, p.x);
+			maxPos.y = (std::max)(maxPos.y, p.y);
+			maxPos.z = (std::max)(maxPos.z, p.z);
+		}
+
+		// 相手が自分の部品か（真上から見て内側にあり、高さが重なっている）
+		// 屋上に載っていて上へはみ出す部品も、部品とみなす
+		bool HasPart(const Bounds& o) const
+		{
+			return o.minPos.x >= minPos.x - CONTAIN_MARGIN && o.maxPos.x <= maxPos.x + CONTAIN_MARGIN
+				&& o.minPos.z >= minPos.z - CONTAIN_MARGIN && o.maxPos.z <= maxPos.z + CONTAIN_MARGIN
+				&& o.minPos.y <= maxPos.y + CONTAIN_MARGIN && o.maxPos.y >= minPos.y - CONTAIN_MARGIN;
+		}
+	};
+}
+
+std::vector<CutMesh> CutMesh::SplitIslands(void) const
+{
+	std::vector<size_t> parent(vertices.size());
+	std::iota(parent.begin(), parent.end(), static_cast<size_t>(0));
+
+	// 同じ位置の頂点をつなぐ
+	std::map<std::tuple<long long, long long, long long>, size_t> welded;
+
+	for (size_t i = 0; i < vertices.size(); i++) {
+
+		const Vector3& p = vertices[i].pos;
+		const auto key = std::make_tuple(
+			std::llround(p.x / WELD_SIZE),
+			std::llround(p.y / WELD_SIZE),
+			std::llround(p.z / WELD_SIZE));
+
+		const auto result = welded.emplace(key, i);
+		if (!result.second) { Unite(parent, i, result.first->second); }
+	}
+
+	// 同じ三角形の頂点をつなぐ
+	for (const CutSubMesh& sub : subMeshes) {
+		for (size_t i = 0; i + 2 < sub.indices.size(); i += 3) {
+			Unite(parent, sub.indices[i], sub.indices[i + 1]);
+			Unite(parent, sub.indices[i], sub.indices[i + 2]);
+		}
+	}
+
+	// かたまりごとの範囲（三角形に使われている頂点だけ数える）
+	std::map<size_t, Bounds> bounds;
+
+	for (const CutSubMesh& sub : subMeshes) {
+		for (const unsigned int index : sub.indices) {
+			bounds[FindRoot(parent, index)].Add(vertices[index].pos);
+		}
+	}
+
+	// 別のかたまりの部品になっているかたまりは、本体へまとめる
+	for (const auto& inner : bounds) {
+		for (const auto& outer : bounds) {
+
+			if (inner.first == outer.first) { continue; }
+			if (!outer.second.HasPart(inner.second)) { continue; }
+
+			Unite(parent, inner.first, outer.first);
+			break;
+		}
+	}
+
+	// かたまりごとのメッシュに振り分ける
+	std::vector<CutMesh> result;
+	std::map<size_t, size_t> islandOf;
+	std::vector<int> newIndex(vertices.size(), -1);
+
+	for (const CutSubMesh& sub : subMeshes) {
+		for (size_t i = 0; i + 2 < sub.indices.size(); i += 3) {
+
+			const size_t root = FindRoot(parent, sub.indices[i]);
+
+			const auto it = islandOf.emplace(root, result.size());
+			if (it.second) { result.emplace_back(); }
+
+			CutMesh& island = result[it.first->second];
+
+			if (island.subMeshes.empty() || island.subMeshes.back().materialIndex != sub.materialIndex) {
+				island.subMeshes.emplace_back(sub.materialIndex);
+			}
+
+			for (size_t k = 0; k < 3; k++) {
+
+				const unsigned int src = sub.indices[i + k];
+
+				if (newIndex[src] < 0) {
+					newIndex[src] = static_cast<int>(island.vertices.size());
+					island.vertices.push_back(vertices[src]);
+				}
+
+				island.subMeshes.back().indices.push_back(static_cast<unsigned int>(newIndex[src]));
+			}
+		}
+	}
+
+	return result;
+}
+
 float CutMesh::SurfaceArea(bool excludeCap) const
 {
 	float total = 0.0f;

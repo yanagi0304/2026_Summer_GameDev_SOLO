@@ -140,7 +140,26 @@ bool CuttableActor::SetMeshFromModel(int modelHandle)
 	// 切る前の表面積を覚えておく（損傷率の基準になる）
 	originalArea = mesh.SurfaceArea();
 
-	// マテリアルごとに、モデルが持つ拡散色テクスチャを割り当てる
+	SetTexturesFromModel(modelHandle);
+
+	return true;
+}
+
+Vector3 CuttableActor::SetSourceMesh(CutMesh newMesh)
+{
+	const Vector3 center = RecenterMesh(newMesh);
+
+	SetMesh(std::move(newMesh));
+
+	// 切る前の表面積を覚えておく（損傷率の基準になる）
+	originalArea = mesh.SurfaceArea();
+
+	return center;
+}
+
+void CuttableActor::SetTexturesFromModel(int modelHandle)
+{
+	// マテリアルごとに、モデルが持つ拡散テクスチャを割り当てる
 	const int materialNum = MV1GetMaterialNum(modelHandle);
 
 	for (int i = 0; i < materialNum; i++) {
@@ -153,8 +172,6 @@ bool CuttableActor::SetMeshFromModel(int modelHandle)
 
 		SetTexture(i, graph);
 	}
-
-	return true;
 }
 
 CutPlane CuttableActor::ToLocalPlane(const CutPlane& worldPlane) const

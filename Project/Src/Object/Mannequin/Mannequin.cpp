@@ -10,9 +10,13 @@
 
 #include "../../Manager/Camera/CurrentCamera.h"
 
-Mannequin::Mannequin(const Vector3& pos, bool AttackFlg, const Vector3& targetPos)
+Mannequin::Mannequin(const Vector3& pos, bool AttackFlg, const Vector3& targetPos, const CutMesh& sourceMesh, int modelHandle)
 	:CuttableActor(COLLIDER_TAG::Mannequin, true, "Data/Parameter/Mannequin/"),
-	targetPos(targetPos)
+	targetPos(targetPos),
+	basePos(pos),
+	sourceMesh(sourceMesh),
+	centerOffset(),
+	modelHandle(modelHandle)
 {
 	//位置情報を設定
 	trans.pos = pos;
@@ -28,15 +32,10 @@ void Mannequin::Load(void)
 	// 切断用のMeshColliderを生成して登録する
 	CuttableActor::Load();
 
-	trans.LoadModel("Mannequin/mannequinCut");
-
-	// モデルの形とテクスチャをCuttableActorへ取り込む
+	// 形とテクスチャをCuttableActorへ取り込む
 	// （位置・向き・大きさはこのアクターのtransで決まる）
-	SetMeshFromModel(trans.model);
-
-	// 元のモデルは描画しない（テクスチャを借りているので、削除はしない）
-	MV1SetVisible(trans.model, FALSE);
-
+	centerOffset = SetSourceMesh(std::move(sourceMesh));
+	SetTexturesFromModel(modelHandle);
 	// 当たり判定による押し出しを有効にする
 	SetContactResponseEnabled(true);
 	// 弾性力の設定
@@ -64,6 +63,12 @@ void Mannequin::Load(void)
 void Mannequin::SubInit(void)
 {
 	trans.scale = GetParameter("Init", "Scale");
+
+	// 形を中心へずらした分だけ動かして、見た目の位置を元のモデルに合わせる
+	trans.pos = basePos + Vector3(
+		centerOffset.x * trans.scale.x,
+		centerOffset.y * trans.scale.y,
+		centerOffset.z * trans.scale.z);
 	//weapon->SetIsActive(true);
 }
 
@@ -78,7 +83,7 @@ void Mannequin::SubUpdate(void)
 	CuttableActor::SubUpdate();
 
 	//ターゲットの方向を向く
-	TargetLookAt();
+	//TargetLookAt();
 }
 
 void Mannequin::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const CollisionResult& result)

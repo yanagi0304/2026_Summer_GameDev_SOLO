@@ -116,6 +116,16 @@ public:
 
 protected:
 
+	/// <summary>
+	/// 切る前の元の形を設定する
+	/// メッシュは自分の中心が原点になるようずらす（その場で回転・縮小できるようにするため）
+	/// </summary>
+	/// <returns>ずらした量（ローカル座標）。見た目の位置を変えないには、この分だけアクターを動かす</returns>
+	Vector3 SetSourceMesh(CutMesh newMesh);
+
+	// モデルが持つテクスチャを、マテリアルごとに割り当てる（モデルはこのアクターより長く残しておく）
+	void SetTexturesFromModel(int modelHandle);
+
 	// 飛んでいる間の更新（回転・縮小・消滅）
 	void SubUpdate(void) override;
 

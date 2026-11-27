@@ -9,7 +9,8 @@ class Mannequin :
     public CuttableActor
 {
 public:
-    Mannequin(const Vector3& pos, bool AttackFlg, const Vector3& targetPos);
+    // sourceMesh: 切る対象の形（モデルの座標）。modelHandle: テクスチャを借りるモデル
+    Mannequin(const Vector3& pos, bool AttackFlg, const Vector3& targetPos, const CutMesh& sourceMesh, int modelHandle);
     ~Mannequin() = default;
     void Load(void) override;
     void SubInit(void) override;
@@ -21,6 +22,18 @@ private:
 
     WeaponBase* weapon;
     const Vector3& targetPos;
+
+    // 配置の基準位置（モデルの原点を置く場所）
+    const Vector3 basePos;
+
+    // Loadで取り込むまでの元の形
+    CutMesh sourceMesh;
+
+    // モデルの原点から、この形の中心までのずれ
+    Vector3 centerOffset;
+
+    // テクスチャを借りるモデル（所有はMannequinManager）
+    const int modelHandle;
 
     // 向く速さ(1フレームで目標の向きへ寄せる割合。大きいほど素早く向く)
     static constexpr float TURN_RATE = 0.1f;
