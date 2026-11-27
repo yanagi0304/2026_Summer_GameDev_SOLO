@@ -42,8 +42,8 @@ namespace
 	constexpr float EYE_HEIGHT = 160.0f;
 	constexpr float TARGET_AIM_HEIGHT = 120.0f;
 
-	// 目標よりこれだけ低い所まで落ちた敵は、倒された扱いにする(ウェーブが止まらないように)
-	constexpr float FALL_LIMIT = 5000.0f;
+	// ステージの一番下よりこれだけ低い所まで落ちた敵は、倒された扱いにする(ウェーブが止まらないように)
+	constexpr float FALL_LIMIT = 1000.0f;
 }
 
 EnemyManager::EnemyManager(const NavGrid& grid, NavManager& nav, const Vector3* targetPos, ActorFunc addActor, ActorFunc removeActor) :
@@ -79,7 +79,8 @@ void EnemyManager::Update(void)
 	{
 		Enemy* enemy = enemies[i];
 
-		if (!enemy->IsDefeated() && enemy->GetPos().y < targetPos->y - FALL_LIMIT)
+		// 落下の基準はステージの一番下
+		if (!enemy->IsDefeated() && enemy->GetPos().y < grid.GetConfig().minPos.y - FALL_LIMIT)
 		{
 			enemy->Defeat();
 		}
