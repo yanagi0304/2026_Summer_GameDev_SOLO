@@ -89,6 +89,10 @@ private:
 
 		0.8f,	// NinjaRun
 
+		1.5f,	// DashReady
+		0.5f,	// DashLoop
+		0.8f,	// DashSlashA1
+
 
 	};
 
@@ -120,6 +124,10 @@ private:
 		false,	// Draw
 
 		true,	// NinjaRun
+
+		false,	// DashReady
+		true,	// DashLoop
+		false,	// DashSlashA1
 
 	};
 

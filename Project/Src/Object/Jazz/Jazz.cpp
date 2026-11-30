@@ -284,8 +284,13 @@ void Jazz::Load(void)
 				0.9f
 			},
 			*mainSlot.set.at(TriggerType::KOGETSU),
+			lockOn,
+			trans,
+			[this](const Vector3& v) { Launch(v); },
 			[&]() { return IsTrigger(TriggerType::KOGETSU); },
-			[&]() { AnimePlay(CHARACTER_ANIME::SLASH_A1); },
+			[&]() { AnimePlay(CHARACTER_ANIME::DashReady); },
+			[&]() { AnimePlay(CHARACTER_ANIME::DashLoop); },
+			[&]() { AnimePlay(CHARACTER_ANIME::DashSlashA1); },
 			[&]() { AnimePlay(CHARACTER_ANIME::SLASH_A2); },
 			[&]() { AnimePlay(CHARACTER_ANIME::SLASH_A3); },
 			[&]() {return GetAnimeRatio(); },
@@ -384,7 +389,7 @@ void Jazz::SubUpdate(void)
 	if (isAim) { AimRotate(); }
 
 	// ハウンドを装備している間だけロックオンする
-	lockOn.Update(subSlot.currentID == TriggerType::HOUND);
+	lockOn.Update(subSlot.currentID == TriggerType::HOUND || mainSlot.currentID == TriggerType::KOGETSU);
 }
 
 void Jazz::OnGrasshopperLaunch(bool isStraightUp)

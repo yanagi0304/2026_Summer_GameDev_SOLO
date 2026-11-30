@@ -20,6 +20,9 @@ enum CHARACTER_ANIME
 	SHEATHED,
 	DRAW,
 	NinjaRun,
+	DashReady,
+	DashLoop,
+	DashSlashA1,
 	
 	MAX,
 };

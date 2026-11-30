@@ -3,6 +3,7 @@
 #include "../../Common/CharacterBase/CharacterStateBase.h"
 
 #include <array>
+#include <optional>
 
 #include "../../../Common/Vector3.h"
 
@@ -11,6 +12,7 @@
 struct Transform;
 
 class WeaponBase;
+class LockOnSystem;
 
 class PlayerKogetsuState : public CharacterStateBase
 {
@@ -37,8 +39,14 @@ public:
 
 		WeaponBase& kogetsu,
 
+		const LockOnSystem& lockOn,
+		Transform& trans,
+		std::function<void(const Vector3&)> launch,
+
 		std::function<bool(void)> isTrigger,
 
+		std::function<void(void)> playAnimeDashReady,
+		std::function<void(void)> playAnimeDashLoop,
 		std::function<void(void)> playAnimeSlashA1,
 		std::function<void(void)> playAnimeSlashA2,
 		std::function<void(void)> playAnimeSlashA3,
@@ -68,13 +76,23 @@ private:
 	//コンボ用切り替え
 	void NextCombo(void);
 
-private:
+	// 踏み込み処理
+	void Luncher(void);
+
+	// 追尾処理
+	void Steer(const Vector3& targetPos);
+
+	// 攻撃アニメーションの選択
+	void SelectAttackAnime(void);
 
 #pragma region 定数
 
 	// 攻撃ステップ
 	enum class STEP
 	{
+		// 踏み込み
+		Dash,
+
 		// 前隙
 		Startup,
 
@@ -90,6 +108,15 @@ private:
 	// 攻撃の判定を発生させ終わるアニメーション再生割合
 	const std::array<float,(size_t)COMBO_STEP::Max>COLL_END_TIME;
 
+	// 攻撃判定を発生させる距離
+	const float SLASH_RANGE = 100.0f;
+
+	// 踏み込みの始点の高さ(敵を狙う高さと合わせる)
+	static constexpr float AIM_HEIGHT = 120.0f;
+
+	// ダッシュスピード
+	float DASH_SPEED;
+
 #pragma endregion
 
 #pragma region 受け取る参照変数・関数
@@ -97,10 +124,18 @@ private:
 	// 攻撃の当たり判定管理クラスの参照
 	WeaponBase& kogetsu;
 
+	const LockOnSystem& lockOn;
+
+	Transform& playerTrans;
+
+	const std::function<void(const Vector3&)> launch;
+
 	//現在の所持トリガー
 	const std::function<bool(void)> isTrigger;
 
 	// 攻撃アニメーションの再生関数のポインタ
+	std::function<void(void)> playAnimeDashReady;
+	std::function<void(void)> playAnimeDashLoop;
 	const std::function<void(void)> playAnimeSlashA1;
 	const std::function<void(void)> playAnimeSlashA2;
 	const std::function<void(void)> playAnimeSlashA3;
@@ -125,6 +160,9 @@ private:
 
 	//コンボ用受付フラグ
 	bool isInputBuffered;
+
+	// 追尾する目標の番号
+	std::optional<int> targetId;
 
 };
 
