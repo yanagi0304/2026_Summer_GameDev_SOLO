@@ -130,6 +130,9 @@ public:
 		// デバッグ描画スイッチ
 		DebugDrawSwitch,
 
+		// ステージのメッシュコライダー描画スイッチ
+		DebugStageMeshDrawSwitch,
+
 		// デバッグシーンの切り替え
 		DebugModeSwitch,
 

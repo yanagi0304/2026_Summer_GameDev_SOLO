@@ -24,7 +24,8 @@ Application::Application(void) :
 
 	fps(nullptr),
 
-	drawDebug(false)
+	drawDebug(false),
+	drawStageMesh(false)
 {
 }
 
@@ -119,6 +120,7 @@ void Application::Run(void)
 
 		// デバッグ表示切替
 		if (Input::GetIns().GetInfo(KEY_TYPE::DebugDrawSwitch).down) { DrawDebugSwitch(); }
+		if (Input::GetIns().GetInfo(KEY_TYPE::DebugStageMeshDrawSwitch).down) { DrawStageMeshSwitch(); }
 
 		// フレームレート計算
 		fps->CalcFrameRate();

@@ -45,6 +45,11 @@ public:
 	// デバッグ描画の切り替え（現在の逆に切り替える）
 	void DrawDebugSwitch(void) { drawDebug = !drawDebug; }
 
+	// ステージのメッシュコライダーを描画するか
+	bool IsDrawStageMesh(void)const { return drawStageMesh; }
+	// ステージのメッシュコライダー描画の切り替え
+	void DrawStageMeshSwitch(void) { drawStageMesh = !drawStageMesh; }
+
 
 private:
 	// デフォルトコンストラクタをprivateにして、
@@ -83,6 +88,9 @@ private:
 
 	// デバッグ描画（true = 「描画する」、false = 「描画しない」）
 	bool drawDebug;
+
+	// ステージのメッシュコライダー描画(重いので初期状態は描画しない)
+	bool drawStageMesh;
 };
 
 // Applicationの省略形

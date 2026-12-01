@@ -206,6 +206,9 @@ void InputManager::Init(void)
 	// デバッグ描画スイッチ
 	SET_KEYBOARD(KEY_TYPE::DebugDrawSwitch, KEY_INPUT_8);
 
+	// ステージのメッシュコライダー描画スイッチ(デバッグ描画中のみ有効)
+	SET_KEYBOARD(KEY_TYPE::DebugStageMeshDrawSwitch, KEY_INPUT_7);
+
 	// デバッグシーンの切り替え
 	SET_KEYBOARD(KEY_TYPE::DebugModeSwitch, KEY_INPUT_9);
 

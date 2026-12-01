@@ -235,7 +235,14 @@ std::vector<ColliderBase*> ActorBase::GetColliders(void) const
 void ActorBase::DrawColliderDebug(void) const
 {
 	for (ColliderBase* collider : GetColliders()) {
-		if (collider->GetJudgeFlg()) collider->DrawDebug(); 
+		if (!collider->GetJudgeFlg()) { continue; }
+
+		// ステージのメッシュコライダーは大きくて重いので、専用の切り替えがONの時だけ描画する
+		if (!App::GetIns().IsDrawStageMesh() &&
+			collider->GetTag() == COLLIDER_TAG::Stage &&
+			collider->GetShape() == COLLIDER_SHAPE::Mesh) { continue; }
+
+		collider->DrawDebug();
 	}
 }
 
