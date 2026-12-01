@@ -3,9 +3,11 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "../../../Common/Vector3.h"
 #include "../../../Manager/Input/InputManager.h"
+#include "../../Common/Collider/ColliderTagDefine.h"
 
 struct ShooterConfig
 {
@@ -24,6 +26,30 @@ struct ShooterConfig
 	// 目標が倒れたときは std::nulloptを返す
 	std::function<std::optional<Vector3>(int)> getTargetPos;
 
+	// 弾の当たり判定のタグ
+	COLLIDER_TAG bulletTag;
+
+	// 当たると弾が消える相手のタグ
+	std::vector<COLLIDER_TAG> hitTags;
+
+	// 当てた相手(キャラ)に与えるトリオンダメージ。0なら与えない(当たった側で処理する)
+	float damage;
+
+	// 一定の速さ(1フレームの移動量)。0なら加速しながら飛ぶ
+	float speed;
+
+	// 何にも当たらなかった弾が消えるまでのフレーム数。0なら消えない
+	float lifeFrames;
+
+	// 当たった時に相手を押すか
+	bool contactResponse;
+
+	// 軌跡の色(0xRRGGBB)
+	unsigned int trailColor;
+
+	// モデルに掛ける色(1,1,1ならそのまま)
+	Vector3 tint;
+
 	// 既定値
 	ShooterConfig(void);
 
@@ -36,4 +62,7 @@ struct ShooterConfig
 	static ShooterConfig MakeHound(
 		const std::function<std::optional<int>(void)>& getLockOnId = nullptr,
 		const std::function<std::optional<Vector3>(int)>& getTargetPos = nullptr);
+
+	// 敵が撃つアステロイド用の設定(速さとダメージは、撃つ時にAsteroid::SetShotPowerで渡す)
+	static ShooterConfig MakeEnemyAsteroid(void);
 };

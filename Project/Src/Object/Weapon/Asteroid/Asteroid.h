@@ -65,6 +65,12 @@ public:
 	// 現在の状態を取得する
 	STATE GetState(void) const { return state_; }
 
+	// 進行方向を取得する
+	const Vector3& GetDirection(void) const { return moveDir_; }
+
+	// 一定速度の弾の、速さとダメージを設定する(撃つ前に呼ぶ)
+	void SetShotPower(float speed, float damage) { config.speed = speed; config.damage = damage; }
+
 	// 当たり判定の通知
 	void OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const CollisionResult& result) override;
 
@@ -118,6 +124,9 @@ private:
 
 	// 追尾する目標の番号(発射した瞬間に決める)
 	std::optional<int> targetId_;
+
+	// 消えるまでの残りフレーム(config.lifeFramesが0なら使わない)
+	float lifeLeft_ = 0.0f;
 
 	// 命中時のコールバック関数
 	std::function<void(const Vector3&, const Vector3&)> onHit;

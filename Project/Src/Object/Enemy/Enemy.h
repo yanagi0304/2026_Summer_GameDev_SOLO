@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <optional>
 #include <vector>
 
 #include "../Common/CharacterBase/CharacterBase.h"
@@ -14,6 +15,9 @@ class NavGrid;
 class NavManager;
 class EnemyChaseState;
 class Kogetsu;
+class GroundMotionController;
+class Asteroid;
+class AsteroidSwarm;
 
 // 敵
 // 目標(プレイヤー)を視界に入れたら、経路探索しながら追いかける
@@ -24,6 +28,13 @@ class Enemy : public CharacterBase
 public:
 
 	// 経路探索の共有情報(グリッドと探索の窓口は全員で1つを使い回す)
+	// 敵の種類
+	enum class TYPE
+	{
+		Melee,		// 近接型(弧月で斬る)
+		Shooter,	// 射撃型(離れた所から弾を撃つ)
+	};
+
 	struct NavContext
 	{
 		const NavGrid* grid;
@@ -33,6 +44,13 @@ public:
 	// 戦闘まわりの設定(弧月と、攻撃がプレイヤーに当たった時の通知)
 	struct Combat
 	{
+		// 敵の種類
+		TYPE type = TYPE::Melee;
+
+		// 射撃型が撃つ弾の群れと、その中の弾(射撃型には必ず渡す。弾の生成と管理は渡す側が行う)
+		AsteroidSwarm* swarm = nullptr;
+		const std::vector<Asteroid*>* bullets = nullptr;
+
 		// 複製元の弧月モデル(-1ならファイルから読み込む)
 		int swordModel = -1;
 
@@ -155,6 +173,18 @@ private:
 	// 攻撃を始めてよいか(クールダウン明けで、目標が見えていて、射程内)
 	bool CanStartAttack(void)const;
 
+	// 目標が見えていて、指定の距離以内か(射撃型が使う)
+	bool IsTargetShootable(float range)const;
+
+	// 弾を出して並べる中心の位置(右手の少し外側の上)
+	Vector3 GetBulletCenterPos(void)const;
+
+	// 弾を撃つ向き(目標がいなければ nullopt)
+	std::optional<Vector3> GetShootDirection(void)const;
+
+	// 射撃型の攻撃状態を作る
+	void SetupShootAttack(GroundMotionController& motion);
+
 	// 近くにいる他の敵から離れる向き(長さ0?1)
 	Vector3 ComputeSeparation(void)const;
 
@@ -204,6 +234,7 @@ private:
 	// 次に攻撃できるまでの残りフレーム
 	float attackCooldown;
 
+
 	// 生成演出
 	PolyDecompose* spawnEffect;
 
@@ -213,6 +244,10 @@ private:
 	// 生成演出の設定(初期値はPolyDecompose::Paramsの固定値)
 	PolyDecompose::Params spawnParams;
 
+
+// 弾を出す中心の、右手からのずらし量(プレイヤーの射撃と同じ値)
+	static constexpr float BULLET_CENTER_RIGHT = 80.0f;
+	static constexpr float BULLET_CENTER_UP = 60.0f;
 
 #pragma region 外部パラメータの読み込み
 
@@ -244,6 +279,18 @@ private:
 	const float ATTACK_RADIUS = GetParameter("Init", "AttackRadius");
 	const Vector3 ATTACK_OFFSET = GetParameterToVector3("Init", "AttackOffset");
 	const float ATTACK_DAMAGE = GetParameter("Init", "AttackDamage");
+
+	// 射撃を始める距離 / 射撃を続ける距離 / 1個→分割・分割→発射・硬直・発射→次の1個までの時間(フレーム)
+	const float SHOOT_RANGE = GetParameter("Init", "ShootRange");
+	const float SHOOT_KEEP_RANGE = GetParameter("Init", "ShootKeepRange");
+	const float SHOOT_CUBE_FRAMES = GetParameter("Init", "ShootCubeFrames");
+	const float SHOOT_SPLIT_FRAMES = GetParameter("Init", "ShootSplitFrames");
+	const float SHOOT_RECOVERY_FRAMES = GetParameter("Init", "ShootRecoveryFrames");
+	const float SHOOT_INTERVAL_FRAMES = GetParameter("Init", "ShootIntervalFrames");
+
+	// 弾の速さ・1個あたりのダメージ(27個に分割して撃つ)
+	const float BULLET_SPEED = GetParameter("Init", "BulletSpeed");
+	const float BULLET_DAMAGE = GetParameter("Init", "BulletDamage");
 
 	// モデルサイズ
 	const float SCALE = GetParameter("Init", "Scale");

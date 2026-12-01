@@ -167,6 +167,7 @@ $(ProjectDir)Lib\Enet;</AdditionalLibraryDirectories>
     <ClCompile Include="Src\Object\Enemy\Enemy.cpp" />
     <ClCompile Include="Src\Object\Enemy\State\EnemyIdleState.cpp" />
     <ClCompile Include="Src\Object\Enemy\State\EnemyChaseState.cpp" />
+    <ClCompile Include="Src\Object\Enemy\State\EnemyShootState.cpp" />
     <ClCompile Include="Src\Object\Enemy\State\EnemyAttackState.cpp" />
     <ClCompile Include="Src\Object\Mannequin\MannequinManager.cpp" />
     <ClCompile Include="Src\Object\MessageWindow\MessageWindow.cpp" />
@@ -281,6 +282,7 @@ $(ProjectDir)Lib\Enet;</AdditionalLibraryDirectories>
     <ClInclude Include="Src\Object\Enemy\Enemy.h" />
     <ClInclude Include="Src\Object\Enemy\State\EnemyIdleState.h" />
     <ClInclude Include="Src\Object\Enemy\State\EnemyChaseState.h" />
+    <ClInclude Include="Src\Object\Enemy\State\EnemyShootState.h" />
     <ClInclude Include="Src\Object\Enemy\State\EnemyAttackState.h" />
     <ClInclude Include="Src\Object\Mannequin\MannequinManager.h" />
     <ClInclude Include="Src\Object\MessageWindow\MessageWindow.h" />

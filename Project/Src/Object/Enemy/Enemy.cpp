@@ -19,6 +19,10 @@
 #include "State/EnemyIdleState.h"
 #include "State/EnemyChaseState.h"
 #include "State/EnemyAttackState.h"
+#include "State/EnemyShootState.h"
+
+#include "../Weapon/Asteroid/Asteroid.h"
+#include "../Weapon/Manager/AsteroidSwarm.h"
 
 #include "../Weapon/Kogetsu/Kogetsu.h"
 #include "../Common/Effect/PolyDecompose/PolyDecompose.h"
@@ -87,6 +91,9 @@ void Enemy::Load(void)
 	lastModelLoadMs = std::chrono::duration<double, std::milli>(std::chrono::high_resolution_clock::now() - modelStart).count();
 	trans.SetLocalRotation(Quaternion::FromRotationY(Deg2Rad(180.0f)));
 
+	// 射撃型は、見分けが付くように青みを掛ける
+	if (combat.type == TYPE::Shooter) { MV1SetDifColorScale(trans.model, GetColorF(0.45f, 0.65f, 1.0f, 1.0f)); }
+
 #pragma endregion
 
 #pragma region アニメーション設定
@@ -110,7 +117,10 @@ void Enemy::Load(void)
 	);
 
 	// 攻撃判定(キャラの前方に出す球)。弧月のコライダーはメッシュカット専用なので、判定には使わない
-	CreateAttackCollider(COLLIDER_TAG::EnemyAttack, COLLIDER_TAG::Player, ATTACK_RADIUS, ATTACK_OFFSET, ATTACK_DAMAGE);
+	if (combat.type == TYPE::Melee)
+	{
+		CreateAttackCollider(COLLIDER_TAG::EnemyAttack, COLLIDER_TAG::Player, ATTACK_RADIUS, ATTACK_OFFSET, ATTACK_DAMAGE);
+	}
 
 #pragma endregion
 
@@ -138,28 +148,36 @@ void Enemy::Load(void)
 	);
 	AddState(STATE::Chase, chaseState);
 
-	// 弧月を持たせる(右手のボーンに追従する)。
-	// 弧月に付いているコライダーはメッシュカット専用なので、攻撃の判定には使わない(On/Offも呼ばない)
-	kogetsu = new Kogetsu(trans, combat.swordModel);
-	AddChildActor(kogetsu);
-	// 生成演出が終わるまでは出さない(演出なしならすぐ出す)
-	kogetsu->SetIsActive(spawnParams.frames <= 0.0f);
-
-	// 攻撃状態
-	EnemyAttackState::Callbacks attack;
-	attack.canStart = [this]() { return CanStartAttack(); };
-	attack.getTargetDirection = [this]() { return targetPos != nullptr ? (*targetPos - trans.pos) : Vector3(0.0f, 0.0f, 0.0f); };
-	attack.playAnimeAttack = [this]() { AnimePlay(CHARACTER_ANIME::SLASH_A1); };
-	attack.getAnimeRatio = [this]() { return GetAnimeRatio(); };
-	attack.isAnimeEnd = [this]() { return IsAnimeEnd(); };
-	attack.hitboxOn = [this]() { AttackOn(); };
-	attack.hitboxOff = [this]() { AttackOff(); };
-	attack.onFinished = [this]()
+	// 攻撃の準備(射撃型は弾を撃ち、近接型は弧月で斬る。どちらもSTATE::Attackを使う)
+	if (combat.type == TYPE::Shooter)
 	{
-		attackCooldown = ATTACK_COOLDOWN_FRAMES;
-		ChangeState(ShouldChase() ? STATE::Chase : STATE::Idle);
-	};
-	AddState(STATE::Attack, new EnemyAttackState(EnemyAttackState::Params(), *motion, attack));
+		SetupShootAttack(*motion);
+	}
+	else
+	{
+		// 弧月を持たせる(右手のボーンに追従する)。
+		// 弧月に付いているコライダーはメッシュカット専用なので、攻撃の判定には使わない(On/Offも呼ばない)
+		kogetsu = new Kogetsu(trans, combat.swordModel);
+		AddChildActor(kogetsu);
+		// 生成演出が終わるまでは出さない(演出なしならすぐ出す)
+		kogetsu->SetIsActive(spawnParams.frames <= 0.0f);
+
+		// 攻撃状態
+		EnemyAttackState::Callbacks attack;
+		attack.canStart = [this]() { return CanStartAttack(); };
+		attack.getTargetDirection = [this]() { return targetPos != nullptr ? (*targetPos - trans.pos) : Vector3(0.0f, 0.0f, 0.0f); };
+		attack.playAnimeAttack = [this]() { AnimePlay(CHARACTER_ANIME::SLASH_A1); };
+		attack.getAnimeRatio = [this]() { return GetAnimeRatio(); };
+		attack.isAnimeEnd = [this]() { return IsAnimeEnd(); };
+		attack.hitboxOn = [this]() { AttackOn(); };
+		attack.hitboxOff = [this]() { AttackOff(); };
+		attack.onFinished = [this]()
+		{
+			attackCooldown = ATTACK_COOLDOWN_FRAMES;
+			ChangeState(ShouldChase() ? STATE::Chase : STATE::Idle);
+		};
+		AddState(STATE::Attack, new EnemyAttackState(EnemyAttackState::Params(), *motion, attack));
+	}
 
 	// 「待機」->「追跡」(追跡する理由ができたら)
 	RegisterStateTransition(STATE::Idle, STATE::Chase);
@@ -188,7 +206,7 @@ void Enemy::SubInit(void)
 			spawnEffect->Release();
 			delete spawnEffect;
 			spawnEffect = nullptr;
-			kogetsu->SetIsActive(true);
+			if (kogetsu != nullptr) { kogetsu->SetIsActive(true); }
 		}
 	}
 
@@ -212,7 +230,7 @@ void Enemy::SubUpdate(void)
 			spawnEffect->Release();
 			delete spawnEffect;
 			spawnEffect = nullptr;
-			kogetsu->SetIsActive(true);
+			if (kogetsu != nullptr) { kogetsu->SetIsActive(true); }
 		}
 	}
 }
@@ -287,6 +305,68 @@ bool Enemy::CanStartAttack(void)const
 	if (dx * dx + dz * dz > ATTACK_RANGE * ATTACK_RANGE) { return false; }
 
 	return std::abs(targetPos->y - trans.pos.y) <= ATTACK_HEIGHT_TOLERANCE;
+}
+
+void Enemy::SetupShootAttack(GroundMotionController& motion)
+{
+	// 弾の生成と管理は、呼び出し側(EnemyManager)が行う。渡されていなければ撃たない
+	if (combat.swarm == nullptr || combat.bullets == nullptr) { return; }
+
+	for (Asteroid* bullet : *combat.bullets) { bullet->SetShotPower(BULLET_SPEED, BULLET_DAMAGE); }
+
+	EnemyShootState::Params params;
+	params.cubeFrames = SHOOT_CUBE_FRAMES;
+	params.splitFrames = SHOOT_SPLIT_FRAMES;
+	params.recoveryFrames = SHOOT_RECOVERY_FRAMES;
+	params.intervalFrames = SHOOT_INTERVAL_FRAMES;
+
+	EnemyShootState::Callbacks shoot;
+	shoot.canStart = [this]() { return attackCooldown <= 0.0f && IsTargetShootable(SHOOT_RANGE); };
+	shoot.canContinue = [this]() { return IsTargetShootable(SHOOT_KEEP_RANGE); };
+	shoot.getTargetDirection = [this]() { return targetPos != nullptr ? (*targetPos - trans.pos) : Vector3(0.0f, 0.0f, 0.0f); };
+	shoot.getCenterPos = [this]() { return GetBulletCenterPos(); };
+	shoot.getAimDir = [this]() { return GetShootDirection(); };
+	shoot.playAnime = [this](int type) { AnimePlay(type); };
+	shoot.onFinished = [this]()
+	{
+		// すぐに撃ち直さないように、少し間を空ける
+		attackCooldown = SHOOT_RECOVERY_FRAMES;
+		ChangeState(ShouldChase() ? STATE::Chase : STATE::Idle);
+	};
+
+	AddState(STATE::Attack, new EnemyShootState(params, motion, shoot, trans, *combat.swarm));
+}
+
+bool Enemy::IsTargetShootable(float range)const
+{
+	if (IsSpawning() || defeated || !canSeeTarget || targetPos == nullptr) { return false; }
+
+	return (*targetPos - trans.pos).LengthSq() <= range * range;
+}
+
+Vector3 Enemy::GetBulletCenterPos(void)const
+{
+	// プレイヤーの射撃(ShooterManager)と同じく、右手の少し外側の上に出す
+	MV1SetMatrix(trans.model, trans.GetWorldMatrix());
+
+	const int frameIndex = MV1SearchFrame(trans.model, "mixamorig:RightHandIndex2");
+	const Vector3 hand = frameIndex >= 0
+		? Vector3(MV1GetFramePosition(trans.model, frameIndex))
+		: trans.pos + trans.rotation.Rotate(Vector3(80.0f, 160.0f, 0.0f));
+
+	const Vector3 right = trans.VTrans(Vector3(1.0f, 0.0f, 0.0f));
+	return hand + right * BULLET_CENTER_RIGHT + Vector3(0.0f, BULLET_CENTER_UP, 0.0f);
+}
+
+std::optional<Vector3> Enemy::GetShootDirection(void)const
+{
+	if (targetPos == nullptr) { return std::nullopt; }
+
+	// 撃った瞬間の目標の位置へ、まっすぐ飛ばす(避けられるように)
+	const Vector3 toTarget = *targetPos + Vector3(0.0f, TARGET_AIM_HEIGHT, 0.0f) - GetBulletCenterPos();
+	if (toTarget.LengthSq() < 1.0e-6f) { return std::nullopt; }
+
+	return toTarget.Normalized();
 }
 
 Vector3 Enemy::GetChaseGoal(void)const

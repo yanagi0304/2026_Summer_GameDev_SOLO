@@ -4,8 +4,38 @@ ShooterConfig::ShooterConfig(void) :
 	parameterPath("Data/Parameter/Weapon/Asteroid/"),
 	advanceKey(KEY_TYPE::PlayerMain),
 	getLockOnId(nullptr),
-	getTargetPos(nullptr)
+	getTargetPos(nullptr),
+	bulletTag(COLLIDER_TAG::Asteroid),
+	hitTags{ COLLIDER_TAG::Stage, COLLIDER_TAG::Shield, COLLIDER_TAG::Mannequin, COLLIDER_TAG::Enemy },
+	damage(0.0f),
+	speed(0.0f),
+	lifeFrames(0.0f),
+	contactResponse(true),
+	trailColor(0x78ffdc),
+	tint(1.0f, 1.0f, 1.0f)
 {
+}
+
+ShooterConfig ShooterConfig::MakeEnemyAsteroid(void)
+{
+	ShooterConfig config;
+
+	// プレイヤーに当たる弾にする(敵には当たらない)
+	config.bulletTag = COLLIDER_TAG::EnemyAsteroid;
+	config.hitTags = { COLLIDER_TAG::Stage, COLLIDER_TAG::Shield, COLLIDER_TAG::Mannequin, COLLIDER_TAG::Player };
+
+	// 避けられるように一定の速さで飛ばし、当たらなければ消す
+	config.speed = 25.0f;
+	config.lifeFrames = 180.0f;
+
+	// 当たったプレイヤーは、押さずに被弾処理(ReceiveAttack)で吹き飛ばす
+	config.contactResponse = false;
+
+	// 味方の弾と見分けが付くように赤くする
+	config.trailColor = 0xff6040;
+	config.tint = Vector3(1.0f, 0.35f, 0.25f);
+
+	return config;
 }
 
 ShooterConfig ShooterConfig::MakeAsteroid(void)

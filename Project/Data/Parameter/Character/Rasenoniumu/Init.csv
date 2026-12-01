@@ -12,3 +12,11 @@ TargetAimHeight,120
 AttackDamage,20
 AttackRadius,80
 AttackOffset,0,110,140
+ShootRange,1200
+ShootKeepRange,1600
+ShootCubeFrames,30
+ShootSplitFrames,45
+ShootRecoveryFrames,30
+ShootIntervalFrames,90
+BulletSpeed,25
+BulletDamage,1

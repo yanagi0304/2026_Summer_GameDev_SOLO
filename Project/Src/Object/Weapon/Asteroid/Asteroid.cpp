@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "../../Common/Collider/BoxCollider.h"
+#include "../../Common/CharacterBase/CharacterBase.h"
 #include "../../../Manager/TimeScale/TimeScale.h"
 
 static int glowGraph = -1;
@@ -57,11 +58,14 @@ void Asteroid::Load(void)
 
 	trans.Duplicate(sourceModel);
 
-	AddCollider(new BoxCollider(COLLIDER_TAG::Asteroid, GetParameterToVector3("Collider", "Size"), Vector3(0.0f, 0.0f, 0.0f)));
+	// 色を掛ける(複製したモデルごとに設定できる)
+	MV1SetDifColorScale(trans.model, GetColorF(config.tint.x, config.tint.y, config.tint.z, 1.0f));
+
+	AddCollider(new BoxCollider(config.bulletTag, GetParameterToVector3("Collider", "Size"), Vector3(0.0f, 0.0f, 0.0f)));
 
 	SetIsDraw(false);
 	SetJudgeFlg(false);
-	SetContactResponseEnabled(true);
+	SetContactResponseEnabled(config.contactResponse);
 
 	EnablePhysics();
 
@@ -100,6 +104,10 @@ void Asteroid::Fire(const Vector3& dir)
 	targetId_ = config.getLockOnId ? config.getLockOnId() : std::nullopt;
 
 	state_ = STATE::Flying;
+	lifeLeft_ = config.lifeFrames;
+
+	// 一定速度の弾は、撃った瞬間に速度を与える
+	if (config.speed > 0.0f && GetPhysicsBody() != nullptr) { GetPhysicsBody()->GiveVelocity(moveDir_ * config.speed); }
 
 	// 飛んでいる間だけ当たり判定を有効にする
 	SetJudgeFlg(true);
@@ -123,8 +131,16 @@ void Asteroid::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const
 
 	const COLLIDER_TAG tag = other.GetTag();
 
-	// ステージか盾以外には反応しない
-	if (tag != COLLIDER_TAG::Stage && tag != COLLIDER_TAG::Shield && tag != COLLIDER_TAG::Mannequin && tag != COLLIDER_TAG::Enemy) { return; }
+	// 設定された相手以外には反応しない
+	if (std::find(config.hitTags.begin(), config.hitTags.end(), tag) == config.hitTags.end()) { return; }
+
+	// ダメージを持つ弾は、当たったキャラに与える
+	if (config.damage > 0.0f) {
+		if (CharacterBase* target = dynamic_cast<CharacterBase*>(other.GetActor())) {
+			// 弾の進む向きへ吹き飛ぶように、攻撃者の位置は弾の後ろにする
+			target->ReceiveAttack(config.damage, trans.pos - moveDir_ * 100.0f);
+		}
+	}
 
 	if (onHit) { onHit(result.point, result.normal); }
 
@@ -141,6 +157,12 @@ void Asteroid::SubUpdate(void)
 	// 飛んでいるとき以外は何もしない
 	if (state_ != STATE::Flying) { return; }
 
+	// 寿命のある弾は、時間が切れたら消す
+	if (config.lifeFrames > 0.0f) {
+		lifeLeft_ -= TimeScale::Get();
+		if (lifeLeft_ <= 0.0f) { Kill(); return; }
+	}
+
 	// 軌跡を記録する
 	trail_.push_front(trans.pos);
 	if (static_cast<int>(trail_.size()) > TRAIL_MAX) { trail_.pop_back(); }
@@ -154,9 +176,12 @@ void Asteroid::SubUpdate(void)
 		if (targetPos.has_value()) { Steer(targetPos.value()); }
 	}
 
-	// 進行方向へ加速させる
+	// 一定速度の弾は速度を保ち、それ以外は進行方向へ加速させる
 	PhysicsBody* body = GetPhysicsBody();
-	if (body != nullptr) { body->AddAcceleration(moveDir_ * FIRE_ACCEL); }
+	if (body != nullptr) {
+		if (config.speed > 0.0f) { body->SetVelocity(moveDir_ * config.speed); }
+		else { body->AddAcceleration(moveDir_ * FIRE_ACCEL); }
+	}
 }
 
 void Asteroid::SubDraw(void)
@@ -185,7 +210,7 @@ void Asteroid::SubDraw(void)
 		const int alpha = static_cast<int>(255 * rate);
 
 		SetDrawBlendMode(DX_BLENDMODE_ADD, alpha);
-		DrawLine3D(trail_[i].ToVECTOR(), trail_[i + 1].ToVECTOR(), GetColor(120, 255, 220));
+		DrawLine3D(trail_[i].ToVECTOR(), trail_[i + 1].ToVECTOR(), config.trailColor);
 	}
 
 	// 描画設定を元に戻す

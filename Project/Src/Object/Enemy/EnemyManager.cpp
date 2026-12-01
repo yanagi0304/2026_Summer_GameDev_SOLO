@@ -11,6 +11,8 @@
 #include "Navigation/NavGrid.h"
 #include "Navigation/NavManager.h"
 
+#include "../Weapon/Asteroid/Asteroid.h"
+
 namespace
 {
 	// 単位はcm
@@ -26,6 +28,9 @@ namespace
 		{ 4, 45.0f },
 		{ 6, 30.0f },
 	};
+
+	// 各ウェーブの敵のうち、射撃型の数(WAVESと同じ順番。残りは近接型)
+	const std::vector<int> SHOOTERS_PER_WAVE = { 1, 1, 2 };
 
 	// 出現位置の、目標からの距離の範囲
 	constexpr float SPAWN_MIN_DIST = 2000.0f;
@@ -58,6 +63,10 @@ EnemyManager::EnemyManager(const NavGrid& grid, NavManager& nav, const Vector3* 
 	wave(WAVES, START_DELAY_FRAMES, REST_FRAMES),
 	enemies(),
 	pendingSpawn(0),
+	shootersLeft(0),
+	shooterWave(0),
+	bulletSets(),
+	bullets(),
 	rng(std::random_device{}()),
 	lastSpawnMs(0.0)
 {
@@ -89,6 +98,7 @@ void EnemyManager::Update(void)
 		{
 			// 先に一覧から外してから解放する
 			enemies.erase(enemies.begin() + i);
+			ReleaseBulletSet(enemy);
 			removeActor(enemy);
 		}
 		else
@@ -100,6 +110,14 @@ void EnemyManager::Update(void)
 	// ウェーブを進めて、出現させる数を受け取る(出現待ちも「生きている」数に含める)
 	pendingSpawn += wave.Update(static_cast<int>(enemies.size()) + pendingSpawn, TimeScale::Get());
 
+	// ウェーブが変わったら、そのウェーブの射撃型の数を決める
+	if (wave.GetWaveNumber() != shooterWave)
+	{
+		shooterWave = wave.GetWaveNumber();
+		const int index = shooterWave - 1;
+		shootersLeft = (index >= 0 && index < static_cast<int>(SHOOTERS_PER_WAVE.size())) ? SHOOTERS_PER_WAVE[index] : 0;
+	}
+
 	// 出現させる。位置が見つからなければ次のフレームにまた試す
 	while (pendingSpawn > 0)
 	{
@@ -107,6 +125,48 @@ void EnemyManager::Update(void)
 		if (!PickSpawnPos(pos)) { break; }
 		Spawn(pos);
 		--pendingSpawn;
+	}
+}
+
+EnemyManager::BulletSet& EnemyManager::AcquireBulletSet(void)
+{
+	// 使っている敵がいなくて、飛んでいる弾もない組を使い回す
+	for (const std::unique_ptr<BulletSet>& set : bulletSets)
+	{
+		if (set->user != nullptr) { continue; }
+
+		const bool flying = std::any_of(set->bullets.begin(), set->bullets.end(),
+			[](const Asteroid* bullet) { return bullet->GetState() == Asteroid::STATE::Flying; });
+		if (!flying) { return *set; }
+	}
+
+	bulletSets.push_back(std::make_unique<BulletSet>());
+	BulletSet& set = *bulletSets.back();
+
+	for (int i = 0; i < AsteroidSwarm::BULLET_NUM; ++i)
+	{
+		Asteroid* bullet = new Asteroid(bulletOwner, ShooterConfig::MakeEnemyAsteroid());
+		addActor(bullet);
+		bullet->Disappear();
+
+		set.swarm.Add(bullet);
+		set.bullets.push_back(bullet);
+		bullets.push_back(bullet);
+	}
+	return set;
+}
+
+void EnemyManager::ReleaseBulletSet(const Enemy* user)
+{
+	for (const std::unique_ptr<BulletSet>& set : bulletSets)
+	{
+		if (set->user != user) { continue; }
+
+		set->user = nullptr;
+		for (Asteroid* bullet : set->bullets)
+		{
+			if (bullet->GetState() != Asteroid::STATE::Flying) { bullet->Disappear(); }
+		}
 	}
 }
 
@@ -182,9 +242,19 @@ void EnemyManager::Spawn(const Vector3& pos)
 
 	Enemy::Combat combat;
 	combat.swordModel = swordModel;
+	BulletSet* bulletSet = nullptr;
+	if (shootersLeft > 0)
+	{
+		bulletSet = &AcquireBulletSet();
+		combat.swarm = &bulletSet->swarm;
+		combat.bullets = &bulletSet->bullets;
+		combat.type = Enemy::TYPE::Shooter;
+		--shootersLeft;
+	}
 
 	Enemy* enemy = new Enemy(Enemy::NavContext{ &grid, &nav }, targetPos, pos, &enemies, baseModel, combat);
 	enemies.push_back(enemy);
+	if (bulletSet != nullptr) { bulletSet->user = enemy; }
 
 	// シーンに追加する(読み込み・初期化・当たり判定の登録はシーン側で行われる)
 	addActor(enemy);
