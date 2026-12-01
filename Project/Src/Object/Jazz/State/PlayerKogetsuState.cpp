@@ -169,13 +169,9 @@ void PlayerKogetsuState::Update(void)
 	case PlayerKogetsuState::STEP::Recovery: {
 		// 後隙
 
-		// アニメーション再生終了で強制的に待機状態へ
-		if (1.0f <= animeRatio) {
-
-			// 待機状態へ遷移
-			changeStateIdle();
-		}
-
+		// 待機状態へ遷移
+		changeStateIdle();
+		
 		break;
 	}
 
@@ -205,7 +201,6 @@ void PlayerKogetsuState::NextCombo(void)
 	case PlayerKogetsuState::COMBO_STEP::A3:
 		step = STEP::Recovery;
 		return;
-		break;
 	default:
 	
 		break;
@@ -238,13 +233,13 @@ void PlayerKogetsuState::Luncher(void)
 		switch (combo)
 		{
 		case PlayerKogetsuState::COMBO_STEP::A2:
-			DASH_SPEED = 40.0f;
+			DASH_SPEED = 45.0f;
 			break;
 		case PlayerKogetsuState::COMBO_STEP::A3:
-			DASH_SPEED = 30.0f;
+			DASH_SPEED = 35.0f;
 			break;
 		default:
-			DASH_SPEED = 50.0f;
+			DASH_SPEED = 60.0f;
 			break;
 		}
 

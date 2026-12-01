@@ -305,15 +305,20 @@ void Jazz::Load(void)
 	// 「移動状態」->「待機状態」の自動遷移登録
 	RegisterStateTransition(STATE::Move, STATE::Idle);
 
-	// 「待機状態」->「移動状態」の自動遷移登録
+	// 「待機状態」->「ジャンプ状態」の自動遷移登録
 	RegisterStateTransition(STATE::Idle, STATE::Jump);
-	// 「移動状態」->「待機状態」の自動遷移登録
+	// 「移動状態」->「ジャンプ」の自動遷移登録
 	RegisterStateTransition(STATE::Move, STATE::Jump);
 
 	//「待機状態」->「弧月」の自動遷移登録
 	RegisterStateTransition(STATE::Idle, STATE::Kogetsu);
 	// 「移動状態」->「弧月」の自動遷移登録
 	RegisterStateTransition(STATE::Move, STATE::Kogetsu);
+	// 「ジャンプ」->「弧月」の自動遷移登録
+	RegisterStateTransition(STATE::Jump, STATE::Kogetsu);
+	// 「グラスホッパー」」->「弧月」の自動遷移登録
+	RegisterStateTransition(STATE::GrasshopperJump, STATE::Kogetsu);
+
 
 	//「待機状態」->「グラスホッパー」の自動遷移登録
 	RegisterStateTransition(STATE::Idle, STATE::GrasshopperJump);
