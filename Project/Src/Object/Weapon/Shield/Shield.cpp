@@ -2,64 +2,65 @@
 
 #include "../../Common/Collider/BoxCollider.h"
 
-Shield::Shield()
-	: WeaponBase(Transform(), "Data/Parameter/Weapon/Shield/")
-{
-}
-
-Shield::Shield(const Transform& ownerTrans, const DecreaseTrionFunc& decreaseTrion)
-	: WeaponBase(ownerTrans, "Data/Parameter/Weapon/Shield/", decreaseTrion)
+Shield::Shield(const Transform& ownerTrans, const std::string& parameterPath, const DecreaseTrionFunc& decreaseTrion)
+	: WeaponBase(ownerTrans, parameterPath, decreaseTrion),
+	offsetPos()
 {
 }
 
 void Shield::Load(void)
 {
-	trans.LoadModel("Weapon/Shield");
 
-	SetJudgeFlg(false);
+	static int sourceModel = -1;
+	if (sourceModel < 0) {
+		// 複製元は非同期読み込み中だと使えないため、ここだけ同期で読む
+		const int prevAsync = GetUseASyncLoadFlag();
+		SetUseASyncLoadFlag(FALSE);
+		sourceModel = MV1LoadModel("Data/Model/Weapon/Shield.mv1");
+		SetUseASyncLoadFlag(prevAsync);
+	}
+
+	trans.Duplicate(sourceModel);
 
 	// 動的オブジェクトとしての処理を有効にする
 	SetColliderMobility(COLLIDER_MOBILITY::Movable);
 	SetContactResponseEnabled(false);
-	SetIsDraw(false);
 
-	AddCollider(new BoxCollider(COLLIDER_TAG::Shield, GetParameterToVector3("Collider", "Size"), Vector3(0.0f, 0.0f, 0.0f)));
+	AddCollider(new BoxCollider(COLLIDER_TAG::PlayerShield, BASE_SIZE, Vector3(0.0f, 0.0f, 0.0f)));
 
+	// 出すまでは、更新・描画・当たり判定をオフにする
+	// (当たり判定はコライダーを追加した後でないと切れない)
+	SetIsActive(false);
+}
+
+void Shield::Create(const Vector3& pos, const Quaternion& rot, float side)
+{
+	// 更新・描画・当たり判定をオンにする
+	SetIsActive(true);
+
+	trans.pos = pos;
+	trans.SetRotation(rot);
+
+	// 見た目と当たり判定を、指定の大きさに合わせる
+	trans.scale = Vector3(BASE_SCALE * side / BASE_SIZE.x, BASE_SCALE * side / BASE_SIZE.y, BASE_SCALE);
+
+	for (BoxCollider* box : ColliderSerch<BoxCollider>(GetColliders(), COLLIDER_TAG::PlayerShield)) {
+		box->SetSize(Vector3(side, side, THICKNESS));
+	}
+
+	// 持ち主から見た相対位置
+	offsetPos = pos - ownerTrans.pos;
 }
 
 void Shield::SubInit(void)
 {
-	trans.scale = Vector3(GetParameter("Init", "scale"));
+	trans.scale = Vector3(BASE_SCALE);
 }
 
 void Shield::SubUpdate(void)
 {
 	MV1SetOpacityRate(trans.model, 0.4f);
 
-	const auto frameIndex =
-		MV1SearchFrame(
-			ownerTrans.model,
-			"mixamorig:Spine2"
-		);
-
-	const Vector3 framePos =
-		MV1GetFramePosition(
-			ownerTrans.model,
-			frameIndex
-		);
-
-	// オーナーの前方向
-	const Vector3 forward =
-		ownerTrans.VTrans(
-			Vector3(0.0f, 0.0f, 1.0f)
-		);
-
-	// 座標
-	trans.pos =
-		framePos +
-		OFFSET +
-		forward * 80.0f;
-
-	// オーナーと同じ姿勢にする
-	trans.SetRotation(ownerTrans.rotation);
+	// 持ち主の移動に追従する
+	trans.pos = ownerTrans.pos + offsetPos;
 }

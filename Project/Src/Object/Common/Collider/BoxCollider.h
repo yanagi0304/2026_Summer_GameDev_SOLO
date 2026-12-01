@@ -24,6 +24,9 @@ public:
 
 	const Vector3& GetSize(void)const { return size; }
 
+	// 大きさを変える
+	void SetSize(const Vector3& value) { size = value; }
+
 	// 各軸の半サイズ
 	Vector3 GetHalfSize(void) const { return size * 0.5f; }
 

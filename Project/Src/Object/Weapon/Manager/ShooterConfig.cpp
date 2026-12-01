@@ -22,7 +22,7 @@ ShooterConfig ShooterConfig::MakeEnemyAsteroid(void)
 
 	// プレイヤーに当たる弾にする(敵には当たらない)
 	config.bulletTag = COLLIDER_TAG::EnemyAsteroid;
-	config.hitTags = { COLLIDER_TAG::Stage, COLLIDER_TAG::Shield, COLLIDER_TAG::Mannequin, COLLIDER_TAG::Player };
+	config.hitTags = { COLLIDER_TAG::Stage, COLLIDER_TAG::PlayerShield, COLLIDER_TAG::Mannequin, COLLIDER_TAG::Player };
 
 	// 避けられるように一定の速さで飛ばし、当たらなければ消す
 	config.speed = 25.0f;

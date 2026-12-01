@@ -32,6 +32,8 @@ enum class COLLIDER_TAG
 	Kogetsu,
 
 	Shield,
+	AutoShild,
+	PlayerShield,
 
 	Enemy,
 	EnemyAttack,

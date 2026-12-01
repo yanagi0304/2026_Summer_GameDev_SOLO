@@ -3,18 +3,22 @@
 
 #include "../../Common/AnimationController/CharacterAnimeTypeDefine.h"
 
+// シールドの板1枚。位置・向き・大きさはAutoShieldが決める
 class Shield :
     public WeaponBase
 {
 public:
-    Shield();
-    Shield(const Transform& ownerTrans, const DecreaseTrionFunc& decreaseTrion = nullptr);
+
+    Shield(const Transform& ownerTrans, const std::string& parameterPath, const DecreaseTrionFunc& decreaseTrion = nullptr);
     ~Shield() override = default;
 
     void Load(void) override;
 
     int GetIdleAnimeID(void) const { return CHARACTER_ANIME::SWORD_IDLE_TO_SHILD_L; }
     int GetAttackAnimeID(void) const { return CHARACTER_ANIME::SLASH_A1; }
+
+    // 指定した位置・向き・一辺の長さで出す
+    void Create(const Vector3& pos, const Quaternion& rot, float side);
 
     //デフォルト描画タイプの設定
     ACTOR_DRAW_TYPE DefaultDrawType(void)const override { return ACTOR_DRAW_TYPE::Alpha; }
@@ -26,8 +30,15 @@ private:
 
 private:
 
-    const Vector3 OFFSET = GetParameterToVector3("Init", "modelOffset");
+    // 当たり判定の厚み(薄いと、移動中に弾がすり抜ける)
+    static constexpr float THICKNESS = 20.0f;
 
-    MATRIX weaponMatrix_;
+    // モデルの基準の拡大率
+    const float BASE_SCALE = GetParameter("Init", "scale");
+
+    // 基準の拡大率のときの、板の大きさ
+    const Vector3 BASE_SIZE = GetParameterToVector3("Collider", "Size");
+
+    // 持ち主から見た相対位置
+    Vector3 offsetPos;
 };
-

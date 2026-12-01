@@ -31,6 +31,7 @@
 #include "../Weapon/Shield/Shield.h"
 #include "../Weapon/Grasshopper/Grasshopper.h"
 #include "../Weapon/Senku/Senku.h"
+#include "../Weapon/Shield/AutoShield.h"
 
 #include "../Common/Effect/PolyDecompose/PolyDecompose.h"
 
@@ -182,7 +183,7 @@ void Jazz::Load(void)
 	AddChildActor(mainSlot.set.at(TriggerType::ASTEROID));
 
 	// 「シールド」生成
-	mainSlot.set.emplace(TriggerType::SHIELD, new Shield(trans, decreaseTrion));
+	mainSlot.set.emplace(TriggerType::SHIELD, new AutoShield(trans, decreaseTrion));
 	// Jazzクラスの下位クラスとして登録する
 	AddChildActor(mainSlot.set.at(TriggerType::SHIELD));
 

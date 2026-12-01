@@ -803,6 +803,12 @@ void CollisionManager::CheckPairOnce(ColliderBase* a, ColliderBase* b)
 	// Asteroid bullets never collide with each other (27 bullets overlap in a cube formation)
 	if (a->GetTag() == COLLIDER_TAG::Asteroid && b->GetTag() == COLLIDER_TAG::Asteroid) { return; }
 
+	// Autoシールドの検知範囲は大きいので、敵の弾以外とは判定しない
+	const bool aSensor = a->GetTag() == COLLIDER_TAG::AutoShild;
+	const bool bSensor = b->GetTag() == COLLIDER_TAG::AutoShild;
+	if (aSensor && b->GetTag() != COLLIDER_TAG::EnemyAsteroid) { return; }
+	if (bSensor && a->GetTag() != COLLIDER_TAG::EnemyAsteroid) { return; }
+
 	// 判定候補の数を記録（同一ペアの重複を含む）
 	checkStats.pairCandidates++;
 

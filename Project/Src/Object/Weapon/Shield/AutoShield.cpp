@@ -1,0 +1,213 @@
+#include "AutoShield.h"
+#include "Shield.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "../../Common/Collider/CapsuleCollider.h"
+#include "../Asteroid/Asteroid.h"
+
+namespace
+{
+	// 長さ1の2つのベクトルがなす角度(ラジアン)
+	float AngleBetween(const Vector3& a, const Vector3& b)
+	{
+		return std::acos(std::clamp(a.Dot(b), -1.0f, 1.0f));
+	}
+}
+
+AutoShield::AutoShield(const Transform& ownerTrans, const DecreaseTrionFunc& decreaseTrion)
+	:WeaponBase(ownerTrans, decreaseTrion),
+	parameterPath("Data/Parameter/Weapon/Shield/")
+{
+}
+
+void AutoShield::Load(void)
+{
+	// シールドを最大数生成しておく
+	// (コライダーはシーンに追加する時にしか登録されないので、後から増やせない)
+	for (int i = 0; i < MAX_SHIELD_NUM; i++)
+	{
+		Shield* shield = new Shield(ownerTrans, parameterPath, decreaseTrion);
+
+		AddChildActor(shield);
+		shields.push_back(shield);
+	}
+
+#pragma region コライダーの設定
+
+	AddCollider(new CapsuleCollider(COLLIDER_TAG::AutoShild, StartPos, EndPos, SENSOR_RADIUS));
+	SetColliderMobility(COLLIDER_MOBILITY::Movable);
+
+	// 検知するだけで、押し出さない
+	SetContactResponseEnabled(false);
+	// 選ばれるまで判定しない
+	SetJudgeFlg(false);
+
+#pragma endregion
+
+}
+
+void AutoShield::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const CollisionResult& result)
+{
+	// 敵の弾だけに反応する
+	if (other.GetTag() != COLLIDER_TAG::EnemyAsteroid) { return; }
+
+	const auto* asteroid = dynamic_cast<const Asteroid*>(other.GetActor());
+	if (asteroid == nullptr) { return; }
+
+	// 飛んでる弾だけ
+	if (asteroid->GetState() != Asteroid::STATE::Flying) { return; }
+
+	// 進行方向と位置を取得
+	const Vector3 direction = asteroid->GetDirection();
+	const Vector3 center = GetBodyCenter();
+	const Vector3 pos = asteroid->GetTrans().pos;
+
+	// 弾からの中心へのベクトル
+	const Vector3 toCenter = center - pos;
+
+	// 進行方向に沿って、中心に一番近づくまでの距離
+	const float alongDist = toCenter.Dot(direction);
+
+	// 離れていく弾は無視
+	if (alongDist < 0.0f) { return; }
+
+	// 一番近づいたときの、中心からの距離の2乗
+	const float perpSq = toCenter.LengthSq() - alongDist * alongDist;
+	const float radiusSq = SHIELD_RADIUS * SHIELD_RADIUS;
+
+	// 板を出す球にかすりもしなければ無視
+	if (perpSq > radiusSq) { return; }
+
+	// 弾が球の表面に届くまでの距離
+	const float t = alongDist - std::sqrt(radiusSq - perpSq);
+
+	// 深く内側に入った弾は除外(板に当たる瞬間に板が消えないよう、少し余裕を持たせる)
+	if (t < -INNER_MARGIN) { return; }
+
+	// 弾1発分の板を登録する
+	Cluster cluster;
+	cluster.center = (pos + direction * t - center).Normalized();
+	cluster.dirs.push_back(cluster.center);
+	cluster.halfAngle = std::atan(BASE_HALF_SIZE / SHIELD_RADIUS);
+	cluster.distance = t;
+
+	clusters.push_back(cluster);
+}
+
+void AutoShield::OnEquip(void)
+{
+	SetJudgeFlg(true);
+}
+
+void AutoShield::OnUnequip(void)
+{
+	SetJudgeFlg(false);
+
+	clusters.clear();
+	HideShields(0);
+}
+
+void AutoShield::SubUpdate(void)
+{
+	// 持ち主の足元に合わせる
+	trans.pos = ownerTrans.pos;
+
+	MergeClusters();
+
+	// 板が足りないときは、着弾が近いものから使う
+	std::sort(clusters.begin(), clusters.end(),
+		[](const Cluster& a, const Cluster& b) { return a.distance < b.distance; });
+
+	const size_t useNum = (std::min)(clusters.size(), shields.size());
+	const Vector3 center = GetBodyCenter();
+
+	for (size_t i = 0; i < useNum; i++)
+	{
+		const Vector3& dir = clusters[i].center;
+
+		// 板の表(+Z)を弾の方向へ向ける
+		const float yaw = std::atan2(dir.x, dir.z);
+		const float pitch = -std::asin(std::clamp(dir.y, -1.0f, 1.0f));
+
+		// 一辺の長さ
+		const float side = 2.0f * SHIELD_RADIUS * std::tan(clusters[i].halfAngle);
+
+		shields[i]->Create(
+			center + dir * SHIELD_RADIUS,
+			Quaternion::FromRotationY(yaw) * Quaternion::FromRotationX(pitch),
+			side);
+	}
+
+	HideShields(useNum);
+
+	// 次の判定用にリセット
+	clusters.clear();
+}
+
+void AutoShield::MergeClusters(void)
+{
+	// まとめた結果、新しく重なることがあるので、変化がなくなるまで繰り返す
+	bool merged = true;
+	while (merged)
+	{
+		merged = false;
+
+		for (size_t i = 0; i < clusters.size(); i++)
+		{
+			for (size_t j = i + 1; j < clusters.size();)
+			{
+				if (TryMerge(clusters[i], clusters[j]))
+				{
+					clusters.erase(clusters.begin() + j);
+					merged = true;
+				}
+				else { j++; }
+			}
+		}
+	}
+}
+
+bool AutoShield::TryMerge(Cluster& base, const Cluster& other) const
+{
+	const float angle = AngleBetween(base.center, other.center);
+
+	// 重なっていない
+	if (angle >= base.halfAngle + other.halfAngle) { return false; }
+
+	// まとめた後の向きは、含まれる弾の方向の平均
+	Vector3 sum;
+	for (const Vector3& d : base.dirs) { sum = sum + d; }
+	for (const Vector3& d : other.dirs) { sum = sum + d; }
+	if (sum.LengthSq() < 1.0e-6f) { return false; }
+
+	const Vector3 center = sum.Normalized();
+
+	// 広がりは、一番離れた弾まで届く大きさ
+	float farthest = 0.0f;
+	for (const Vector3& d : base.dirs) { farthest = (std::max)(farthest, AngleBetween(center, d)); }
+	for (const Vector3& d : other.dirs) { farthest = (std::max)(farthest, AngleBetween(center, d)); }
+
+	const float halfAngle = farthest + std::atan(BASE_HALF_SIZE / SHIELD_RADIUS);
+
+	// 平らな板は大きくするほど端で弾とずれるので、上限を超えるならまとめない
+	if (halfAngle > MAX_HALF_ANGLE_DEG * DX_PI_F / 180.0f) { return false; }
+
+	base.dirs.insert(base.dirs.end(), other.dirs.begin(), other.dirs.end());
+	base.center = center;
+	base.halfAngle = halfAngle;
+	base.distance = (std::min)(base.distance, other.distance);
+
+	return true;
+}
+
+void AutoShield::HideShields(size_t first)
+{
+	for (size_t i = first; i < shields.size(); i++) { shields[i]->SetIsActive(false); }
+}
+
+Vector3 AutoShield::GetBodyCenter(void) const
+{
+	return ownerTrans.pos + Vector3::Yonly(CENTER_HEIGHT);
+}
