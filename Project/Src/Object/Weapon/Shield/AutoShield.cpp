@@ -31,7 +31,10 @@ void AutoShield::Load(void)
 		Shield* shield = new Shield(ownerTrans, parameterPath, decreaseTrion);
 
 		AddChildActor(shield);
-		shields.push_back(shield);
+
+		Slot slot;
+		slot.shield = shield;
+		slots.push_back(slot);
 	}
 
 #pragma region コライダーの設定
@@ -106,7 +109,7 @@ void AutoShield::OnUnequip(void)
 	SetJudgeFlg(false);
 
 	clusters.clear();
-	HideShields(0);
+	HideShields();
 }
 
 void AutoShield::SubUpdate(void)
@@ -120,27 +123,42 @@ void AutoShield::SubUpdate(void)
 	std::sort(clusters.begin(), clusters.end(),
 		[](const Cluster& a, const Cluster& b) { return a.distance < b.distance; });
 
-	const size_t useNum = (std::min)(clusters.size(), shields.size());
 	const Vector3 center = GetBodyCenter();
 
-	for (size_t i = 0; i < useNum; i++)
+	// このフレームで使った板
+	std::vector<bool> used(slots.size(), false);
+
+	for (const Cluster& cluster : clusters)
 	{
-		const Vector3& dir = clusters[i].center;
+		const int index = FindSlot(cluster, used);
+
+		// 板が足りない(近い順に処理しているので、残りは諦める)
+		if (index < 0) { break; }
+
+		used[index] = true;
+		Slot& slot = slots[index];
+
+		// 新しく出す板のときだけ、トリオンを使う
+		if (!slot.shield->IsAlive() && decreaseTrion) { decreaseTrion(TRION_COST); }
+
+		slot.dir = cluster.center;
+		slot.halfAngle = cluster.halfAngle;
 
 		// 板の表(+Z)を弾の方向へ向ける
-		const float yaw = std::atan2(dir.x, dir.z);
-		const float pitch = -std::asin(std::clamp(dir.y, -1.0f, 1.0f));
+		const float yaw = std::atan2(slot.dir.x, slot.dir.z);
+		const float pitch = -std::asin(std::clamp(slot.dir.y, -1.0f, 1.0f));
 
 		// 一辺の長さ
-		const float side = 2.0f * SHIELD_RADIUS * std::tan(clusters[i].halfAngle);
+		const float side = 2.0f * SHIELD_RADIUS * std::tan(slot.halfAngle);
 
-		shields[i]->Create(
-			center + dir * SHIELD_RADIUS,
+		slot.shield->Create(
+			center + slot.dir * SHIELD_RADIUS,
 			Quaternion::FromRotationY(yaw) * Quaternion::FromRotationX(pitch),
-			side);
+			side,
+			HOLD_FRAMES);
 	}
 
-	HideShields(useNum);
+	// 弾がなくなった板は、残り時間が0になるとShield側で消える
 
 	// 次の判定用にリセット
 	clusters.clear();
@@ -202,9 +220,38 @@ bool AutoShield::TryMerge(Cluster& base, const Cluster& other) const
 	return true;
 }
 
-void AutoShield::HideShields(size_t first)
+int AutoShield::FindSlot(const Cluster& cluster, const std::vector<bool>& used) const
 {
-	for (size_t i = first; i < shields.size(); i++) { shields[i]->SetIsActive(false); }
+	// すでに出ている板と重なるなら、その板を使う(同じ場所に何枚も出さない)
+	int best = -1;
+	float bestAngle = 1.0e9f;
+
+	for (size_t i = 0; i < slots.size(); i++)
+	{
+		if (used[i] || !slots[i].shield->IsAlive()) { continue; }
+
+		const float angle = AngleBetween(slots[i].dir, cluster.center);
+		if (angle < slots[i].halfAngle + cluster.halfAngle && angle < bestAngle)
+		{
+			best = static_cast<int>(i);
+			bestAngle = angle;
+		}
+	}
+
+	if (best >= 0) { return best; }
+
+	// 重なる板がなければ、空いている板を使う
+	for (size_t i = 0; i < slots.size(); i++)
+	{
+		if (!used[i] && !slots[i].shield->IsAlive()) { return static_cast<int>(i); }
+	}
+
+	return -1;
+}
+
+void AutoShield::HideShields(void)
+{
+	for (Slot& slot : slots) { slot.shield->Hide(); }
 }
 
 Vector3 AutoShield::GetBodyCenter(void) const

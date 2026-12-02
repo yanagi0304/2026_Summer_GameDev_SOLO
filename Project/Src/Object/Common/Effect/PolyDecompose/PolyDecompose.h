@@ -93,6 +93,9 @@ private:
 	// 破片の移動量の基準にしたメッシュの大きさ(中心からの最大距離)
 	static constexpr float REFERENCE_RADIUS = 2.1f;
 
+	// スキニング(重い)を何フレームに1回やるか。演出は短く動きが速いので、間引いても目立たない
+	static constexpr int CAPTURE_INTERVAL = 2;
+
 	// 描画に使う定数バッファ(全インスタンスで共有)
 	static int sharedConstantBuffer;
 	static int sharedRefCount;
@@ -123,6 +126,9 @@ private:
 
 	// 経過時間(秒)。破片のちらつきに使う
 	float time;
+
+	// スキニングを間引くためのカウンタ
+	int captureCounter;
 
 	// 定数バッファに渡す値
 	ConstantData data;

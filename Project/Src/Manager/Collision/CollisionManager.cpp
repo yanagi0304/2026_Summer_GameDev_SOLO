@@ -800,8 +800,8 @@ void CollisionManager::CheckPairOnce(ColliderBase* a, ColliderBase* b)
 	// 同じアクターに紐づいているコライダー同士も判定しない
 	if (a->GetActor() == b->GetActor()) { return; }
 
-	// Asteroid bullets never collide with each other (27 bullets overlap in a cube formation)
-	if (a->GetTag() == COLLIDER_TAG::Asteroid && b->GetTag() == COLLIDER_TAG::Asteroid) { return; }
+	const auto isBullet = [](COLLIDER_TAG t) { return t == COLLIDER_TAG::Asteroid || t == COLLIDER_TAG::EnemyAsteroid; };
+	if (isBullet(a->GetTag()) && isBullet(b->GetTag())) { return; }
 
 	// Autoシールドの検知範囲は大きいので、敵の弾以外とは判定しない
 	const bool aSensor = a->GetTag() == COLLIDER_TAG::AutoShild;

@@ -16,11 +16,13 @@ public:
 
 	// ownerTrans: 持ち主のTransform / swarm: 弾の群れ
 	// getCenterPos: 立方体の中心位置を返す関数 / setAim: エイム(ズーム)のオンオフを行う関数
+	// isAimInput: エイム(ズーム)の入力があるかを返す関数
 	ShooterSplitState(
 		const Transform& ownerTrans,
 		AsteroidSwarm& swarm,
 		const std::function<Vector3(void)>& getCenterPos,
-		const std::function<void(bool)>& setAim
+		const std::function<void(bool)>& setAim,
+		const std::function<bool(void)>& isAimInput
 	);
 
 	~ShooterSplitState() override = default;
@@ -53,4 +55,7 @@ private:
 
 	// エイム(ズーム)のオンオフを行う関数
 	const std::function<void(bool)> setAim;
+
+	// エイム(ズーム)の入力があるかを返す関数
+	const std::function<bool(void)> isAimInput;
 };

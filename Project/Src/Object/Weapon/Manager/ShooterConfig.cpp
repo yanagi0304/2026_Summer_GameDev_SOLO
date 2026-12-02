@@ -16,7 +16,7 @@ ShooterConfig::ShooterConfig(void) :
 {
 }
 
-ShooterConfig ShooterConfig::MakeEnemyAsteroid(void)
+ShooterConfig ShooterConfig::MakeEnemyAsteroid(float speed, float damage)
 {
 	ShooterConfig config;
 
@@ -25,7 +25,8 @@ ShooterConfig ShooterConfig::MakeEnemyAsteroid(void)
 	config.hitTags = { COLLIDER_TAG::Stage, COLLIDER_TAG::PlayerShield, COLLIDER_TAG::Mannequin, COLLIDER_TAG::Player };
 
 	// 避けられるように一定の速さで飛ばし、当たらなければ消す
-	config.speed = 25.0f;
+	config.speed = speed;
+	config.damage = damage;
 	config.lifeFrames = 180.0f;
 
 	// 当たったプレイヤーは、押さずに被弾処理(ReceiveAttack)で吹き飛ばす

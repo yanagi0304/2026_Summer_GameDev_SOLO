@@ -11,7 +11,11 @@
 #include "Navigation/NavGrid.h"
 #include "Navigation/NavManager.h"
 
+#include "../Common/DataLoad/ParameterLoad.h"
+#include "../Common/Effect/SmokeBurst/SmokeBurst.h"
 #include "../Weapon/Asteroid/Asteroid.h"
+#include "../Weapon/Manager/AsteroidSwarm.h"
+
 
 namespace
 {
@@ -49,6 +53,12 @@ namespace
 
 	// ステージの一番下よりこれだけ低い所まで落ちた敵は、倒された扱いにする(ウェーブが止まらないように)
 	constexpr float FALL_LIMIT = 1000.0f;
+
+	// 読み込み時に作っておく、弾と煙の組の数(同時に出る射撃型の数 + 敵が倒れた後も飛んでいる弾の分)
+	constexpr int PREWARM_BULLET_SETS = 4;
+
+	// 1組に入れる煙の数
+	constexpr int SMOKE_PER_SET = 6;
 }
 
 EnemyManager::EnemyManager(const NavGrid& grid, NavManager& nav, const Vector3* targetPos, ActorFunc addActor, ActorFunc removeActor) :
@@ -65,11 +75,17 @@ EnemyManager::EnemyManager(const NavGrid& grid, NavManager& nav, const Vector3* 
 	pendingSpawn(0),
 	shootersLeft(0),
 	shooterWave(0),
-	bulletSets(),
-	bullets(),
 	rng(std::random_device{}()),
 	lastSpawnMs(0.0)
 {
+	// 弾の速さとダメージは、敵のパラメーターと同じ値にする
+	const ParameterLoad enemyParameter(Enemy::PARAMETER_PATH);
+	bulletConfig = ShooterConfig::MakeEnemyAsteroid(
+		enemyParameter.GetParameter("Init", "BulletSpeed"),
+		enemyParameter.GetParameter("Init", "BulletDamage"));
+
+	// 弾と煙は、出現のたびに作ると重いので、ここでまとめて作っておく
+	for (int i = 0; i < PREWARM_BULLET_SETS; ++i) { bulletSets.push_back(CreateBulletSet()); }
 }
 
 EnemyManager::~EnemyManager(void)
@@ -98,12 +114,24 @@ void EnemyManager::Update(void)
 		{
 			// 先に一覧から外してから解放する
 			enemies.erase(enemies.begin() + i);
-			ReleaseBulletSet(enemy);
 			removeActor(enemy);
 		}
 		else
 		{
 			++i;
+		}
+	}
+
+	// 返された弾の組のうち、飛んでいない弾を消す
+	// (敵が解放される時に弾へ触るとシーンの解放順で危ないので、ここで行う。飛んでいる弾はそのまま飛ばす)
+	for (const std::shared_ptr<BulletSet>& set : bulletSets)
+	{
+		if (!set->needsCleanup) { continue; }
+		set->needsCleanup = false;
+
+		for (Asteroid* bullet : set->bullets)
+		{
+			if (bullet->GetState() != Asteroid::STATE::Flying) { bullet->Disappear(); }
 		}
 	}
 
@@ -119,57 +147,84 @@ void EnemyManager::Update(void)
 	}
 
 	// 出現させる。位置が見つからなければ次のフレームにまた試す
-	while (pendingSpawn > 0)
+	// 出現の準備は重いので、1フレームに1体まで(まとめて出すとそのフレームだけ止まる)
+	if (pendingSpawn > 0)
 	{
 		Vector3 pos;
-		if (!PickSpawnPos(pos)) { break; }
-		Spawn(pos);
-		--pendingSpawn;
-	}
-}
-
-EnemyManager::BulletSet& EnemyManager::AcquireBulletSet(void)
-{
-	// 使っている敵がいなくて、飛んでいる弾もない組を使い回す
-	for (const std::unique_ptr<BulletSet>& set : bulletSets)
-	{
-		if (set->user != nullptr) { continue; }
-
-		const bool flying = std::any_of(set->bullets.begin(), set->bullets.end(),
-			[](const Asteroid* bullet) { return bullet->GetState() == Asteroid::STATE::Flying; });
-		if (!flying) { return *set; }
-	}
-
-	bulletSets.push_back(std::make_unique<BulletSet>());
-	BulletSet& set = *bulletSets.back();
-
-	for (int i = 0; i < AsteroidSwarm::BULLET_NUM; ++i)
-	{
-		Asteroid* bullet = new Asteroid(bulletOwner, ShooterConfig::MakeEnemyAsteroid());
-		addActor(bullet);
-		bullet->Disappear();
-
-		set.swarm.Add(bullet);
-		set.bullets.push_back(bullet);
-		bullets.push_back(bullet);
-	}
-	return set;
-}
-
-void EnemyManager::ReleaseBulletSet(const Enemy* user)
-{
-	for (const std::unique_ptr<BulletSet>& set : bulletSets)
-	{
-		if (set->user != user) { continue; }
-
-		set->user = nullptr;
-		for (Asteroid* bullet : set->bullets)
+		if (PickSpawnPos(pos))
 		{
-			if (bullet->GetState() != Asteroid::STATE::Flying) { bullet->Disappear(); }
+			Spawn(pos);
+			--pendingSpawn;
 		}
 	}
 }
 
+void EnemyManager::CollectBullets(std::vector<Asteroid*>& out)const
+{
+	for (const std::shared_ptr<BulletSet>& set : bulletSets)
+	{
+		out.insert(out.end(), set->bullets.begin(), set->bullets.end());
+	}
+}
+
+void EnemyManager::BulletSet::EmitSmoke(const Vector3& pos, const Vector3& normal)
+{
+	if (smokes.empty()) { return; }
+
+	smokes[nextSmoke]->Emit(pos, normal);
+	nextSmoke = (nextSmoke + 1) % static_cast<int>(smokes.size());
+}
+
+std::shared_ptr<EnemyManager::BulletSet> EnemyManager::CreateBulletSet(void)
+{
+	// 弾の持ち主は使わないので、どのTransformでもよい(弾より長く生きるものを渡す)
+	static Transform bulletOwner;
+
+	std::shared_ptr<BulletSet> set = std::make_shared<BulletSet>();
+
+
+	for (int i = 0; i < AsteroidSwarm::BULLET_NUM; ++i)
+	{
+		Asteroid* bullet = new Asteroid(bulletOwner, bulletConfig);
+		addActor(bullet);
+		bullet->Disappear();
+
+		// 組が持つ煙を出す(借りた敵が先にいなくなっても、弾は飛び続けるので、敵には頼らない)
+		bullet->SetHitCallback([set](const Vector3& pos, const Vector3& normal) { set->EmitSmoke(pos, normal); });
+
+		set->bullets.push_back(bullet);
+	}
+
+	for (int i = 0; i < SMOKE_PER_SET; ++i)
+	{
+		SmokeBurst* smoke = new SmokeBurst();
+		addActor(smoke);
+		set->smokes.push_back(smoke);
+	}
+
+	return set;
+}
+
+std::shared_ptr<EnemyManager::BulletSet> EnemyManager::AcquireBulletSet(void)
+{
+	// 貸し出していなくて、飛んでいる弾もない組を使い回す
+	for (const std::shared_ptr<BulletSet>& set : bulletSets)
+	{
+		if (set->inUse) { continue; }
+
+		const bool flying = std::any_of(set->bullets.begin(), set->bullets.end(),
+			[](const Asteroid* bullet) { return bullet->GetState() == Asteroid::STATE::Flying; });
+		if (flying) { continue; }
+
+		set->inUse = true;
+		return set;
+	}
+
+	// 足りなければ増やす(普段は読み込み時に作った分で足りる)
+	bulletSets.push_back(CreateBulletSet());
+	bulletSets.back()->inUse = true;
+	return bulletSets.back();
+}
 void EnemyManager::DefeatAll(void)
 {
 	for (Enemy* enemy : enemies) { enemy->Defeat(); }
@@ -242,19 +297,23 @@ void EnemyManager::Spawn(const Vector3& pos)
 
 	Enemy::Combat combat;
 	combat.swordModel = swordModel;
-	BulletSet* bulletSet = nullptr;
 	if (shootersLeft > 0)
 	{
-		bulletSet = &AcquireBulletSet();
-		combat.swarm = &bulletSet->swarm;
-		combat.bullets = &bulletSet->bullets;
 		combat.type = Enemy::TYPE::Shooter;
 		--shootersLeft;
 	}
 
+	// 射撃型には、あらかじめ作った弾を貸す(返す時は、印を付けるだけにする)
+	if (combat.type == Enemy::TYPE::Shooter)
+	{
+		const std::shared_ptr<BulletSet> set = AcquireBulletSet();
+
+		combat.bullets = set->bullets;
+		combat.releaseBullets = [set]() { set->inUse = false; set->needsCleanup = true; };
+	}
+
 	Enemy* enemy = new Enemy(Enemy::NavContext{ &grid, &nav }, targetPos, pos, &enemies, baseModel, combat);
 	enemies.push_back(enemy);
-	if (bulletSet != nullptr) { bulletSet->user = enemy; }
 
 	// シーンに追加する(読み込み・初期化・当たり判定の登録はシーン側で行われる)
 	addActor(enemy);

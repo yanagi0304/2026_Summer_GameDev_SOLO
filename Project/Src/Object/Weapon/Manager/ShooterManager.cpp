@@ -25,7 +25,9 @@ ShooterManager::ShooterManager(
 	config_(config),
 	playAnime(playAnime),
 
+	control_(),
 	swarm_(),
+	bullets_(),
 	crosshair_(),
 
 	states_(),
@@ -34,30 +36,45 @@ ShooterManager::ShooterManager(
 	smokes(),
 	nextSmoke(0)
 {
+	// 何も指定しなければ、プレイヤー用の操作で動く
+	control_ = MakePlayerControl();
 }
 
 void ShooterManager::Load(void)
 {
-	// 弾を27発作って、群れにまとめる
-	for (int i = 0; i < AsteroidSwarm::BULLET_NUM; i++)
+	if (useSource_)
 	{
-		Asteroid* bullet = new Asteroid(ownerTrans, config_, decreaseTrion);
-
-		AddChildActor(bullet);
-
-		bullet->Disappear();
-
-		bullet->SetHitCallback([this](const Vector3& pos, const Vector3& normal) { EmitSmoke(pos, normal); });
-
-		swarm_.Add(bullet);
+		// 借りた弾を群れにまとめる(弾の生成・当たり判定の登録・煙は、貸した側で済んでいる)
+		for (Asteroid* bullet : source_.bullets)
+		{
+			swarm_.Add(bullet);
+			bullets_.push_back(bullet);
+		}
 	}
-
-	// 煙を作る
-	for (int i = 0; i < SMOKE_BURST_NUM; i++)
+	else
 	{
-		SmokeBurst* smoke = new SmokeBurst();
-		AddChildActor(smoke);
-		smokes.push_back(smoke);
+		// 弾を27発作って、群れにまとめる
+		for (int i = 0; i < AsteroidSwarm::BULLET_NUM; i++)
+		{
+			Asteroid* bullet = new Asteroid(ownerTrans, config_, decreaseTrion);
+
+			AddChildActor(bullet);
+
+			bullet->Disappear();
+
+			bullet->SetHitCallback([this](const Vector3& pos, const Vector3& normal) { EmitSmoke(pos, normal); });
+
+			swarm_.Add(bullet);
+			bullets_.push_back(bullet);
+		}
+
+		// 煙を作る
+		for (int i = 0; i < SMOKE_BURST_NUM; i++)
+		{
+			SmokeBurst* smoke = new SmokeBurst();
+			AddChildActor(smoke);
+			smokes.push_back(smoke);
+		}
 	}
 
 	// 各状態を作る
@@ -80,14 +97,15 @@ void ShooterManager::Load(void)
 			ownerTrans,
 			swarm_,
 			[this]() { return GetCenterPos(); },
-			[this](bool aim) { SetAiming(aim); }
+			[this](bool aim) { if (control_.setAiming) { control_.setAiming(aim); } },
+			[this]() { return control_.isAimInput && control_.isAimInput(); }
 		)
 	);
 
 	states_.emplace(
 		SHOOTER_STATE::Fire,
 		new ShooterFireState(ownerTrans, swarm_,
-			[this]() {return CalcAimDir(); })
+			[this]() { return control_.getAimDir ? control_.getAimDir() : std::nullopt; })
 	);
 
 	currentState_ = SHOOTER_STATE::Idle;
@@ -140,23 +158,56 @@ void ShooterManager::SubUpdate(void)
 	// 現在の状態を更新する
 	states_.at(currentState_)->Update();
 
-	// ボタンで次の状態へ進める
-	if (Input::GetIns().GetInfo(config_.advanceKey).down)
-	{
-		ChangeState(states_.at(currentState_)->NextState());
+	// 入力で次の状態へ進める(入力が空なら、外から Advance() で進める)
+	if (control_.advance && control_.advance()) { Advance(); }
+}
 
-		// 新しい状態に合ったアニメーションを再生する
-		if (playAnime) { playAnime(); }
-	}
+void ShooterManager::Advance(void)
+{
+	ChangeState(states_.at(currentState_)->NextState());
+
+	// 新しい状態に合ったアニメーションを再生する
+	if (playAnime) { playAnime(); }
+}
+
+void ShooterManager::Reset(void)
+{
+	ChangeState(SHOOTER_STATE::Idle);
 }
 
 void ShooterManager::SubDraw(void)
 {
-	crosshair_.Draw();
+	if (control_.showCrosshair) { crosshair_.Draw(); }
+}
+
+ShooterManager::Control ShooterManager::MakePlayerControl(void)
+{
+	Control control;
+
+	// 攻撃ボタンで次の段階へ
+	control.advance = [this]() { return Input::GetIns().GetInfo(config_.advanceKey).down; };
+
+	// エイム中はカメラの向きへ撃つ
+	control.getAimDir = [this]() { return CalcAimDir(); };
+
+	// ズームキーを押している間だけ、ショルダーカメラをズームさせる
+	control.setAiming = [this](bool aim) { SetAiming(aim); };
+	control.isAimInput = []() { return Input::GetIns().GetInfo(KEY_TYPE::CameraZoomIn).now; };
+
+	control.showCrosshair = true;
+
+	return control;
 }
 
 void ShooterManager::SubRelease(void)
 {
+	// 借りた弾は、ここでは解放せず、返すことだけ伝える
+	if (useSource_)
+	{
+		if (source_.onRelease) { source_.onRelease(); }
+		bullets_.clear();
+	}
+
 	// 状態を解放する
 	for (auto& state : states_)
 	{

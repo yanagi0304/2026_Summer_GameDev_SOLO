@@ -17,8 +17,14 @@ public:
     int GetIdleAnimeID(void) const { return CHARACTER_ANIME::SWORD_IDLE_TO_SHILD_L; }
     int GetAttackAnimeID(void) const { return CHARACTER_ANIME::SLASH_A1; }
 
-    // 指定した位置・向き・一辺の長さで出す
-    void Create(const Vector3& pos, const Quaternion& rot, float side);
+    // 指定した位置・向き・一辺の長さで出す(holdFramesの間、出し続ける。もう一度呼ぶと延長される)
+    void Create(const Vector3& pos, const Quaternion& rot, float side, float holdFrames);
+
+    // すぐに消す
+    void Hide(void);
+
+    // 出ている最中か
+    bool IsAlive(void) const { return remainFrames > 0.0f; }
 
     //デフォルト描画タイプの設定
     ACTOR_DRAW_TYPE DefaultDrawType(void)const override { return ACTOR_DRAW_TYPE::Alpha; }
@@ -41,4 +47,7 @@ private:
 
     // 持ち主から見た相対位置
     Vector3 offsetPos;
+
+    // 消えるまでの残りフレーム数
+    float remainFrames = 0.0f;
 };

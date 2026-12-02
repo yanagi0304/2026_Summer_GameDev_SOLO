@@ -68,9 +68,6 @@ public:
 	// 進行方向を取得する
 	const Vector3& GetDirection(void) const { return moveDir_; }
 
-	// 一定速度の弾の、速さとダメージを設定する(撃つ前に呼ぶ)
-	void SetShotPower(float speed, float damage) { config.speed = speed; config.damage = damage; }
-
 	// 当たり判定の通知
 	void OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const CollisionResult& result) override;
 

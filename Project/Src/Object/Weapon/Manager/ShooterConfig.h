@@ -63,6 +63,7 @@ struct ShooterConfig
 		const std::function<std::optional<int>(void)>& getLockOnId = nullptr,
 		const std::function<std::optional<Vector3>(int)>& getTargetPos = nullptr);
 
-	// 敵が撃つアステロイド用の設定(速さとダメージは、撃つ時にAsteroid::SetShotPowerで渡す)
-	static ShooterConfig MakeEnemyAsteroid(void);
+	// 敵が撃つアステロイド用の設定
+	// speed: 弾の速さ(1フレームの移動量) / damage: 弾1個が当たった時のトリオンダメージ
+	static ShooterConfig MakeEnemyAsteroid(float speed, float damage);
 };

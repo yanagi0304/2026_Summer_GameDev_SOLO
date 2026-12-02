@@ -22,13 +22,13 @@
 #include "State/EnemyShootState.h"
 
 #include "../Weapon/Asteroid/Asteroid.h"
-#include "../Weapon/Manager/AsteroidSwarm.h"
+#include "../Weapon/Manager/ShooterManager.h"
 
 #include "../Weapon/Kogetsu/Kogetsu.h"
 #include "../Common/Effect/PolyDecompose/PolyDecompose.h"
 
 Enemy::Enemy(const NavContext& nav, const Vector3* targetPos, const Vector3& spawnPos, const std::vector<Enemy*>* peers, int baseModel, const Combat& combat) :
-	CharacterBase("Data/Parameter/Character/Rasenoniumu/"),
+	CharacterBase(PARAMETER_PATH),
 
 	nav(nav),
 	targetPos(targetPos),
@@ -46,6 +46,7 @@ Enemy::Enemy(const NavContext& nav, const Vector3* targetPos, const Vector3& spa
 	lostFrames(0.0f),
 
 	kogetsu(nullptr),
+	shooter(nullptr),
 	attackCooldown(0.0f),
 
 	spawnEffect(nullptr),
@@ -309,10 +310,28 @@ bool Enemy::CanStartAttack(void)const
 
 void Enemy::SetupShootAttack(GroundMotionController& motion)
 {
-	// 弾の生成と管理は、呼び出し側(EnemyManager)が行う。渡されていなければ撃たない
-	if (combat.swarm == nullptr || combat.bullets == nullptr) { return; }
+	// 撃つ武器はプレイヤーと同じ ShooterManager(弾・分割・煙もプレイヤーと共通)。
+	// 弾はこの敵が持つので、プレイヤーの弾とは混ざらない
+	shooter = new ShooterManager(
+		trans,
+		ShooterConfig::MakeEnemyAsteroid(BULLET_SPEED, BULLET_DAMAGE),
+		[this]() { if (shooter != nullptr) { AnimePlay(shooter->GetIdleAnimeID()); } });
+	// 弾は敵ごとに作ると出現が重くなるので、あらかじめ作った弾を借りる(渡されていなければ自分で作る)
+	if (!combat.bullets.empty())
+	{
+		ShooterManager::BulletSource source;
+		source.bullets = combat.bullets;
+		source.onRelease = combat.releaseBullets;
+		shooter->SetBulletSource(source);
+	}
 
-	for (Asteroid* bullet : *combat.bullets) { bullet->SetShotPower(BULLET_SPEED, BULLET_DAMAGE); }
+	AddChildActor(shooter);
+
+	// ボタンとカメラの代わりに、目標へ向けて撃つ(進める操作は、下の射撃状態が行う)
+	ShooterManager::Control control;
+	control.getAimDir = [this]() { return GetShootDirection(); };
+	shooter->SetControl(control);
+	shooter->SetIsActive(true);
 
 	EnemyShootState::Params params;
 	params.cubeFrames = SHOOT_CUBE_FRAMES;
@@ -324,9 +343,9 @@ void Enemy::SetupShootAttack(GroundMotionController& motion)
 	shoot.canStart = [this]() { return attackCooldown <= 0.0f && IsTargetShootable(SHOOT_RANGE); };
 	shoot.canContinue = [this]() { return IsTargetShootable(SHOOT_KEEP_RANGE); };
 	shoot.getTargetDirection = [this]() { return targetPos != nullptr ? (*targetPos - trans.pos) : Vector3(0.0f, 0.0f, 0.0f); };
-	shoot.getCenterPos = [this]() { return GetBulletCenterPos(); };
-	shoot.getAimDir = [this]() { return GetShootDirection(); };
-	shoot.playAnime = [this](int type) { AnimePlay(type); };
+	shoot.advance = [this]() { shooter->Advance(); };
+	shoot.reset = [this]() { shooter->Reset(); };
+	shoot.getStep = [this]() { return shooter->GetShooterState(); };
 	shoot.onFinished = [this]()
 	{
 		// すぐに撃ち直さないように、少し間を空ける
@@ -334,7 +353,7 @@ void Enemy::SetupShootAttack(GroundMotionController& motion)
 		ChangeState(ShouldChase() ? STATE::Chase : STATE::Idle);
 	};
 
-	AddState(STATE::Attack, new EnemyShootState(params, motion, shoot, trans, *combat.swarm));
+	AddState(STATE::Attack, new EnemyShootState(params, motion, shoot));
 }
 
 bool Enemy::IsTargetShootable(float range)const
@@ -344,29 +363,23 @@ bool Enemy::IsTargetShootable(float range)const
 	return (*targetPos - trans.pos).LengthSq() <= range * range;
 }
 
-Vector3 Enemy::GetBulletCenterPos(void)const
-{
-	// プレイヤーの射撃(ShooterManager)と同じく、右手の少し外側の上に出す
-	MV1SetMatrix(trans.model, trans.GetWorldMatrix());
-
-	const int frameIndex = MV1SearchFrame(trans.model, "mixamorig:RightHandIndex2");
-	const Vector3 hand = frameIndex >= 0
-		? Vector3(MV1GetFramePosition(trans.model, frameIndex))
-		: trans.pos + trans.rotation.Rotate(Vector3(80.0f, 160.0f, 0.0f));
-
-	const Vector3 right = trans.VTrans(Vector3(1.0f, 0.0f, 0.0f));
-	return hand + right * BULLET_CENTER_RIGHT + Vector3(0.0f, BULLET_CENTER_UP, 0.0f);
-}
-
 std::optional<Vector3> Enemy::GetShootDirection(void)const
 {
-	if (targetPos == nullptr) { return std::nullopt; }
+	if (targetPos == nullptr || shooter == nullptr) { return std::nullopt; }
 
 	// 撃った瞬間の目標の位置へ、まっすぐ飛ばす(避けられるように)
-	const Vector3 toTarget = *targetPos + Vector3(0.0f, TARGET_AIM_HEIGHT, 0.0f) - GetBulletCenterPos();
+	const Vector3 toTarget = *targetPos + Vector3(0.0f, TARGET_AIM_HEIGHT, 0.0f) - shooter->GetBulletCenterPos();
 	if (toTarget.LengthSq() < 1.0e-6f) { return std::nullopt; }
 
 	return toTarget.Normalized();
+}
+
+void Enemy::CollectBullets(std::vector<Asteroid*>& out)const
+{
+	if (shooter == nullptr) { return; }
+
+	const std::vector<Asteroid*>& bullets = shooter->GetBullets();
+	out.insert(out.end(), bullets.begin(), bullets.end());
 }
 
 Vector3 Enemy::GetChaseGoal(void)const

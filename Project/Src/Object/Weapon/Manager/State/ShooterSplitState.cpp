@@ -12,12 +12,14 @@ ShooterSplitState::ShooterSplitState(
 	const Transform& ownerTrans,
 	AsteroidSwarm& swarm,
 	const std::function<Vector3(void)>& getCenterPos,
-	const std::function<void(bool)>& setAim
+	const std::function<void(bool)>& setAim,
+	const std::function<bool(void)>& isAimInput
 ) :
 	ownerTrans(ownerTrans),
 	swarm(swarm),
 	getCenterPos(getCenterPos),
-	setAim(setAim)
+	setAim(setAim),
+	isAimInput(isAimInput)
 {
 }
 
@@ -33,7 +35,7 @@ void ShooterSplitState::Update(void)
 	swarm.FollowFormation(ownerTrans, getCenterPos());
 
 	// ズームキーを押している間だけエイム(ズームイン)する
-	setAim(Input::GetIns().GetInfo(KEY_TYPE::CameraZoomIn).now);
+	setAim(isAimInput && isAimInput());
 }
 
 void ShooterSplitState::Exit(void)

@@ -176,6 +176,7 @@ void GameScene::SubUiDraw(void)
 			GetFPS(), enemyManager ? enemyManager->GetLastSpawnMs() : 0.0, Enemy::GetLastModelLoadMs(),
 			navGrid.CountWalkable(), navGrid.GetWidth() * navGrid.GetHeight(), g_navBuildMs);
 
+
 		// グリッドの細かさと、対象の範囲(m)
 		DrawFormatString(0, 160, 0xffffff, "grid %dx%d  cell=%.0fcm  area=%.0fm x %.0fm",
 			navGrid.GetWidth(), navGrid.GetHeight(), navGrid.GetCellSize(),

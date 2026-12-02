@@ -17,7 +17,7 @@ class EnemyChaseState;
 class Kogetsu;
 class GroundMotionController;
 class Asteroid;
-class AsteroidSwarm;
+class ShooterManager;
 
 // 敵
 // 目標(プレイヤー)を視界に入れたら、経路探索しながら追いかける
@@ -35,6 +35,9 @@ public:
 		Shooter,	// 射撃型(離れた所から弾を撃つ)
 	};
 
+	// 敵のパラメーターのフォルダ
+	static constexpr const char* PARAMETER_PATH = "Data/Parameter/Character/Rasenoniumu/";
+
 	struct NavContext
 	{
 		const NavGrid* grid;
@@ -47,12 +50,14 @@ public:
 		// 敵の種類
 		TYPE type = TYPE::Melee;
 
-		// 射撃型が撃つ弾の群れと、その中の弾(射撃型には必ず渡す。弾の生成と管理は渡す側が行う)
-		AsteroidSwarm* swarm = nullptr;
-		const std::vector<Asteroid*>* bullets = nullptr;
-
 		// 複製元の弧月モデル(-1ならファイルから読み込む)
 		int swordModel = -1;
+
+		// 射撃型が撃つ弾(あらかじめ作った弾を借りる。空なら、自分で作る)
+		std::vector<Asteroid*> bullets;
+
+		// 弾を返す時に呼ぶ関数(借りた弾があるときだけ)
+		std::function<void(void)> releaseBullets;
 
 	};
 
@@ -87,6 +92,9 @@ public:
 	void Defeat(void) { defeated = true; }
 	bool IsDefeated(void)const { return defeated; }
 
+	// 射撃型が持っている弾をすべて out に足す(射撃型でなければ何もしない)
+	void CollectBullets(std::vector<Asteroid*>& out)const;
+
 	// 現在位置
 	Vector3 GetPos(void)const { return trans.pos; }
 
@@ -95,6 +103,7 @@ public:
 
 	// 直近のモデル準備(読み込み or 複製)にかかった時間(ミリ秒。計測用)
 	static double GetLastModelLoadMs(void) { return lastModelLoadMs; }
+
 
 	// デバッグ描画(視線の向き、状態、経路)
 	void DrawDebug(void)const;
@@ -176,9 +185,6 @@ private:
 	// 目標が見えていて、指定の距離以内か(射撃型が使う)
 	bool IsTargetShootable(float range)const;
 
-	// 弾を出して並べる中心の位置(右手の少し外側の上)
-	Vector3 GetBulletCenterPos(void)const;
-
 	// 弾を撃つ向き(目標がいなければ nullopt)
 	std::optional<Vector3> GetShootDirection(void)const;
 
@@ -231,6 +237,9 @@ private:
 	// 弧月(Actorの所有は、この敵の子アクター)
 	Kogetsu* kogetsu;
 
+	// 射撃武器(射撃型のみ。プレイヤーと同じ ShooterManager。この敵の子アクターで、弾もこの敵が持つ)
+	ShooterManager* shooter;
+
 	// 次に攻撃できるまでの残りフレーム
 	float attackCooldown;
 
@@ -244,10 +253,6 @@ private:
 	// 生成演出の設定(初期値はPolyDecompose::Paramsの固定値)
 	PolyDecompose::Params spawnParams;
 
-
-// 弾を出す中心の、右手からのずらし量(プレイヤーの射撃と同じ値)
-	static constexpr float BULLET_CENTER_RIGHT = 80.0f;
-	static constexpr float BULLET_CENTER_UP = 60.0f;
 
 #pragma region 外部パラメータの読み込み
 

@@ -22,6 +22,7 @@ PolyDecompose::PolyDecompose(void) :
 	boundsRMax(1.0f),
 	boundsCenter(VGet(0.0f, 0.0f, 0.0f)),
 	time(0.0f),
+	captureCounter(0),
 	data{}
 {
 }
@@ -45,7 +46,7 @@ bool PolyDecompose::Init(int model)
 	vertices.assign(ref.VertexNum, VERTEX3DSHADER{});
 	vertexBuffer = CreateVertexBuffer(ref.VertexNum, DX_VERTEX_TYPE_SHADER_3D);
 	if (vertexBuffer < 0) { return false; }
-	CaptureVertices(true);
+	// 頂点の中身は最初のUpdateで取り込む(ここでやるとスキニングが2回になり重い)
 
 	// マテリアルごとにインデックスを分ける(テクスチャを切り替えるため)
 	const int materialNum = MV1GetMaterialNum(model);
@@ -167,8 +168,9 @@ void PolyDecompose::Update(void)
 		ComputeBounds();
 		restCaptured = true;
 	}
-	else
+	else if (++captureCounter >= CAPTURE_INTERVAL)
 	{
+		captureCounter = 0;
 		CaptureVertices(false);
 	}
 

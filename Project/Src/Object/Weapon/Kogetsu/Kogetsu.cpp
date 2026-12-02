@@ -22,6 +22,7 @@ Kogetsu::Kogetsu()
 	isSheathed(false),
 	baseModel(-1)
 {
+	decreaseTrion(10.0f);
 }
 
 Kogetsu::Kogetsu(const Transform& ownerTrans, int baseModel, const DecreaseTrionFunc& decreaseTrion)
