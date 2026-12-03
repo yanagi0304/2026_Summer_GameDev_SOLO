@@ -13,7 +13,9 @@ PlayerSenkuState::PlayerSenkuState(
 	std::function<void(void)> playAnimeDraw,
 	std::function<void(void)> changeStateIdle,
 
-	std::function<float(void)> getAnimeRatio
+	std::function<float(void)> getAnimeRatio,
+
+	std::function<Vector3(void)> getAimDir
 ):
 	senku(senku),
 
@@ -24,6 +26,7 @@ PlayerSenkuState::PlayerSenkuState(
 	changeStateIdle(changeStateIdle),
 
 	getAnimeRatio(getAnimeRatio),
+	getAimDir(getAimDir),
 
 	step()
 {
@@ -54,6 +57,15 @@ void PlayerSenkuState::Update(void)
 	case PlayerSenkuState::STEP::Sheathed:
 		if(animeRatio >= 1.0f)
 		{
+			step = STEP::Aim;
+		}
+		break;
+	case PlayerSenkuState::STEP::Aim:
+		// ボタンを離したら、プレイヤーの向いている方向へ飛ばす
+		// (抜刀中に離していた場合も、ここで発射される)
+		if (!Input::GetIns().GetInfo(KEY_TYPE::PlayerSub).now)
+		{
+			static_cast<Senku&>(senku).Fire(getAimDir());
 			playAnimeDraw();
 			step = STEP::Draw;
 		}
@@ -61,11 +73,14 @@ void PlayerSenkuState::Update(void)
 	case PlayerSenkuState::STEP::Draw:
 		if (animeRatio >= 1.0f)
 		{
-			changeStateIdle();
+			// 構えに入る（刀を見せて、狙い中にする）
 			senku.On();
+			step = STEP::Recovery;
 		}
 		break;
 	case PlayerSenkuState::STEP::Recovery:
+		// 後隙はまだ作らず、すぐ待機に戻る
+		changeStateIdle();
 		break;
 	default:
 		break;

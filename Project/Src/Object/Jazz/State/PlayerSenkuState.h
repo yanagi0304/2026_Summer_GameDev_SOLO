@@ -1,5 +1,6 @@
 #pragma once
 #include "../../Common/CharacterBase/CharacterStateBase.h"
+#include "../../../Common/Vector3.h"
 
 class WeaponBase;
 
@@ -17,7 +18,10 @@ public:
 		std::function<void(void)> playAnimeDraw,
 		std::function<void(void)> changeStateIdle,
 
-		std::function<float(void)> getAnimeRatio
+		std::function<float(void)> getAnimeRatio,
+
+		// 旋空を飛ばす向きを取得する関数
+		std::function<Vector3(void)> getAimDir
 	);
 
 	~PlayerSenkuState()override = default;
@@ -39,6 +43,9 @@ private:
 	{
 		// 納刀
 		Sheathed,
+
+		// 狙い中（ボタンを離したら発射）
+		Aim,
 
 		// 攻撃判定発生中
 		Draw,
@@ -64,6 +71,9 @@ private:
 
 	// アニメーションの再生比率を取得する関数のポインタ
 	std::function<float(void)> getAnimeRatio;
+
+	// 飛ばす向きを取得する関数
+	std::function<Vector3(void)> getAimDir;
 
 #pragma endregion
 

@@ -156,6 +156,12 @@ private:
 			"SmokeBurstVS"
 		},
 
+		// ù‹ó‚ÌaŒ‚
+		{
+			VERTEX_SHADER_TYPE::SenkuSlash,
+			"SenkuSlashVS"
+		},
+
 		// ƒ|ƒŠƒSƒ“•ª‰ğ
 		{
 			VERTEX_SHADER_TYPE::PolyDecompose,
@@ -258,6 +264,12 @@ private:
 		{
 			PIXEL_SHADER_TYPE::SmokeBurst,
 			"SmokeBurstPS"
+		},
+
+		// ù‹ó‚ÌaŒ‚
+		{
+			PIXEL_SHADER_TYPE::SenkuSlash,
+			"SenkuSlashPS"
 		},
 
 		// ƒ|ƒŠƒSƒ“•ª‰ğ

@@ -29,6 +29,9 @@ enum class VERTEX_SHADER_TYPE
     //煙エフェクト
     SmokeBurst,
 
+    //旋空の斬撃
+    SenkuSlash,
+
     // ポリゴン分解
     PolyDecompose,
 
@@ -79,6 +82,9 @@ enum class PIXEL_SHADER_TYPE
 
     //煙エフェクト
     SmokeBurst,
+
+    //旋空の斬撃
+    SenkuSlash,
 
     // ポリゴン分解
     PolyDecompose,

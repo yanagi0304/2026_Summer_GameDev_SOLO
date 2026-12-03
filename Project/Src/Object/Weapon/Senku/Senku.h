@@ -1,6 +1,9 @@
 #pragma once
 #include "../WeaponBase.h"
 #include "../../Common/AnimationController/CharacterAnimeTypeDefine.h"
+#include "../../Common/MeshSlicer/SlashTracker.h"
+
+class SenkuSlash;
 
 class Senku :
     public WeaponBase
@@ -21,7 +24,23 @@ public:
 	void On(void) override;
 	void Off(void) override;
 
+    // 向きを指定して飛ばす（dirは正規化されていなくてよい）
+    void Fire(const Vector3& dir);
+
+    // 当たり判定
+	void OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const CollisionResult& result) override;
+
 private:
+
+    // 手元に付いている状態 / 飛んでいる状態
+    enum class STATE { Hold, Flying };
+
+    // 飛行を終わらせて手元に戻す
+    void Finish(void);
+
+    // 切断面の元になる刃の位置を、いまの位置に合わせて更新する
+    void UpdateBlade(void);
+
 
     void SubInit(void) override;
     void SubUpdate(void) override;
@@ -30,7 +49,29 @@ private:
 
 #pragma region 定数
 
-    const Vector3 Offset = Vector3(0.0f, 150.0f, 100.0f);
+    const Vector3 Offset = Vector3(0.0f, 0.0f, 100.0f);
+
+    // 飛ぶ速さ（要調整）
+    static constexpr float SPEED = 30.0f;
+    // 飛んでいられる時間（フレーム、要調整）
+    static constexpr float LIFE_FRAMES = 60.0f;
+    // 切断面を作るための刃の半分の長さ（面の向きが決まればよいので、短くてよい）
+    static constexpr float BLADE_HALF = 100.0f;
+
+
+#pragma endregion
+
+#pragma region 変数
+
+    STATE state = STATE::Hold;
+    Vector3 moveDir = Vector3::Zonly(1.0f);
+    float lifeLeft = 0.0f;
+
+    // 斬撃の見た目（頂点シェーダーで描く。子アクターとして持つ）
+    SenkuSlash* slashEffect = nullptr;
+
+    SlashTracker slash;
+    int cutId;
 
 #pragma endregion
 

@@ -312,7 +312,8 @@ void Jazz::Load(void)
 			[&]() { AnimePlay(CHARACTER_ANIME::SHEATHED); },
 			[&]() { AnimePlay(CHARACTER_ANIME::DRAW); },
 			[&]() {ChangeState(STATE::Idle); },
-			[&]() {return GetAnimeRatio(); }
+			[&]() {return GetAnimeRatio(); },
+			[&]() { return trans.VTrans(Vector3(0.0f, 0.0f, 1.0f)); }
 		)
 	);
 
