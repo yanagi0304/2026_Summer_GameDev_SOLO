@@ -35,6 +35,8 @@ enum class COLLIDER_TAG
 	AutoShild,
 	PlayerShield,
 
+	Senku,
+
 	Enemy,
 	EnemyAttack,
 

@@ -54,6 +54,7 @@ private:
 		Jump,
 		Kogetsu,
 		GrasshopperJump,
+		Senku,
 
 		Max
 	};
@@ -84,8 +85,8 @@ private:
 
 		0.5,	// Run
 
-		0.5,	// Sheathed
-		0.5,	// Draw
+		3.5,	// Sheathed
+		2.5,	// Draw
 
 		0.8f,	// NinjaRun
 
@@ -166,8 +167,12 @@ private:
 
 	void SubDraw(void)override;
 
-	//所持トリガーの確認
-	bool IsTrigger(TriggerType trigger);
+	// メインスロットに指定の武器がセットされているか
+	bool IsMain(TriggerType t) const { return mainSlot.currentID == t; }
+	// サブスロットに指定の武器がセットされているか
+	bool IsSub(TriggerType t) const { return subSlot.currentID == t; }
+	// メインとサブの両方が一致しているか
+	bool IsBoth(TriggerType m, TriggerType s) const { return IsMain(m) && IsSub(s); }
 
 	//エイム中のプレイヤー回転
 	void AimRotate(void);

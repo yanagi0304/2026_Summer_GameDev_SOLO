@@ -35,6 +35,7 @@ public:
     void OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const CollisionResult& result)override;
 
     void OnEquip(void)override;
+	void OnUnequip(void)override;
 
     //納刀中かどうかの設定
     void SetSheathed(bool sheathed) { isSheathed = sheathed; }
@@ -44,6 +45,7 @@ public:
 
     //デフォルト描画タイプの設定
     ACTOR_DRAW_TYPE DefaultDrawType(void)const override { return ACTOR_DRAW_TYPE::Alpha; }
+
 
 private:
 

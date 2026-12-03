@@ -32,13 +32,13 @@ public:
 		ActorBase::Update();
 	}
 
-	virtual void OnEquip(void) {}    // 選ばれた時
-	virtual void OnUnequip(void) {}  // 外れた時
+	virtual void OnEquip(void) = 0;   // 選ばれた時
+	virtual void OnUnequip(void) = 0; // 外れた時
 
 	void SetIsActive(bool Active) {
 		isActive = Active;
-		SetJudgeFlg(Active);
-		SetIsDraw(Active);
+		//SetJudgeFlg(Active);
+		//SetIsDraw(Active);
 		Active ? OnEquip() : OnUnequip();
 
 	

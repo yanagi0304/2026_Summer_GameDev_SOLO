@@ -3367,6 +3367,7 @@ inline Vec3f Vec3f::NormalizeFast() const
 
 } // namespace Effekseer
 
+
 namespace std
 {
 

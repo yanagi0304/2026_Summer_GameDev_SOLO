@@ -27,7 +27,7 @@ void Shield::Load(void)
 	SetColliderMobility(COLLIDER_MOBILITY::Movable);
 	SetContactResponseEnabled(false);
 
-	AddCollider(new BoxCollider(COLLIDER_TAG::PlayerShield, BASE_SIZE, Vector3(0.0f, 0.0f, 0.0f)));
+	//AddCollider(new BoxCollider(COLLIDER_TAG::PlayerShield, BASE_SIZE, Vector3(0.0f, 0.0f, 0.0f)));
 
 	// 出すまでは、更新・描画・当たり判定をオフにする
 	// (当たり判定はコライダーを追加した後でないと切れない)
@@ -59,6 +59,16 @@ void Shield::Hide(void)
 {
 	remainFrames = 0.0f;
 	SetIsActive(false);
+}
+
+void Shield::OnEquip(void)
+{
+	SetIsDraw(true);
+}
+
+void Shield::OnUnequip(void)
+{
+	SetIsDraw(false);
 }
 
 void Shield::SubInit(void)

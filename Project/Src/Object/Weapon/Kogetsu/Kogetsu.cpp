@@ -93,10 +93,15 @@ void Kogetsu::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other,
 
 void Kogetsu::OnEquip(void)
 {
-	SetJudgeFlg(false);
+	SetIsDraw(true);
 	// 動的オブジェクトとしての処理を有効にする
 	SetColliderMobility(COLLIDER_MOBILITY::Movable);
 	
+}
+
+void Kogetsu::OnUnequip(void)
+{
+	SetIsDraw(false);
 }
 
 void Kogetsu::SubInit(void)

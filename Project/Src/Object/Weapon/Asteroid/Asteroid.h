@@ -77,6 +77,9 @@ public:
 	// 命中時のコールバック関数を設定する
 	void SetHitCallback(const std::function<void(const Vector3&, const Vector3&)>& cb) { onHit = cb; }
 
+	void OnEquip(void)override;
+	void OnUnequip(void)override;
+
 private:
 
 	void SubInit(void) override;

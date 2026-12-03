@@ -143,12 +143,18 @@ int ShooterManager::GetIdleAnimeID(void) const
 
 void ShooterManager::OnEquip(void)
 {
+	// 照準などを描くようにする(SetIsActive は描画を切り替えなくなった)
+	SetIsDraw(true);
+
 	// 待機状態から始める
 	if (!states_.empty()) { ChangeState(SHOOTER_STATE::Idle); }
 }
 
 void ShooterManager::OnUnequip(void)
 {
+	// 照準を描かない
+	SetIsDraw(false);
+
 	// 弾を消して、待機状態に戻す
 	if (!states_.empty()) { ChangeState(SHOOTER_STATE::Idle); }
 }

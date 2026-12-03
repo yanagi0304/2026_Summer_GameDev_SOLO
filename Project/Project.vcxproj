@@ -148,6 +148,7 @@ $(ProjectDir)Lib\Enet;</AdditionalLibraryDirectories>
     </FxCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="Src\Object\Jazz\State\PlayerSenkuState.cpp" />
     <ClCompile Include="Src\Object\Weapon\Shield\AutoShield.cpp" />
     <ClCompile Include="Src\Object\Weapon\Senku\Senku.cpp" />
     <ClCompile Include="Src\Manager\Camera\ShoulderCamera\ShoulderCamera.cpp" />
@@ -263,6 +264,7 @@ $(ProjectDir)Lib\Enet;</AdditionalLibraryDirectories>
     <ClCompile Include="Src\Object\Common\CharacterBase\Trion.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Src\Object\Jazz\State\PlayerSenkuState.h" />
     <ClInclude Include="Src\Object\Weapon\Shield\AutoShield.h" />
     <ClInclude Include="Src\Object\Weapon\Senku\Senku.h" />
     <ClInclude Include="Src\Manager\Camera\ShoulderCamera\ShoulderCamera.h" />

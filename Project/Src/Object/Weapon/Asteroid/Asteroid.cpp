@@ -69,12 +69,18 @@ void Asteroid::Load(void)
 
 	EnablePhysics();
 
+	// 更新を有効にする(WeaponBase::Update は有効でないと動かない)。
+	// 描画・当たり判定は OnEquip で切るので、この後で手元の状態にそろえる
+	SetIsActive(true);
+	SetIsDraw(false);
+	SetJudgeFlg(false);
 }
 
 void Asteroid::Appear(void)
 {
 	// 更新・描画・当たり判定をオンにする
-	SetIsActive(true);
+	SetIsDraw(true);
+	SetJudgeFlg(true);
 	// 待機状態に戻す
 	Recall();
 }
@@ -82,7 +88,8 @@ void Asteroid::Appear(void)
 void Asteroid::Disappear(void)
 {
 	// 更新・描画・当たり判定をオフにする
-	SetIsActive(false);
+	SetIsDraw(false);
+	SetJudgeFlg(false);
 
 	ResetMotion();
 }
@@ -145,6 +152,19 @@ void Asteroid::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const
 	if (onHit) { onHit(result.point, result.normal); }
 
 	Kill();
+}
+
+
+void Asteroid::OnEquip(void)
+{
+	SetIsDraw(false);
+	SetJudgeFlg(false);
+}
+
+void Asteroid::OnUnequip(void)
+{
+	SetIsDraw(false);
+	SetJudgeFlg(false);
 }
 
 void Asteroid::SubInit(void)

@@ -42,6 +42,7 @@
 #include "State/PlayerGrasshopperJumpState.h"
 #include "State/PlayerMoveState.h"
 #include "State/PlayerKogetsuState.h"
+#include "State/PlayerSenkuState.h"
 
 #include "../../Manager/Camera/ShoulderCamera/ShoulderCamera.h"
 
@@ -235,10 +236,10 @@ void Jazz::Load(void)
 	AddState(
 		STATE::Move,
 		new PlayerMoveState(
-			10.0f, 2.0f, 500,
+			10.0f, 2.0f,
 			*groundMotionController,
 			[&]() { AnimePlay(CHARACTER_ANIME::WALK); },
-			[&]() { AnimePlay(CHARACTER_ANIME::NinjaRun); }
+			[&]() { AnimePlay(CHARACTER_ANIME::NinjaRun);}
 		)
 	);
 
@@ -252,6 +253,7 @@ void Jazz::Load(void)
 			[&]() { AnimePlay(CHARACTER_ANIME::JUMP_END); },
 			std::bind(&Jazz::IsAnimeEnd, this),
 			[&]() { ChangeState(STATE::Idle); },
+
 			[&]() {return GetAnimeRatio(); }
 		)
 	);
@@ -288,7 +290,7 @@ void Jazz::Load(void)
 			lockOn,
 			trans,
 			[this](const Vector3& v) { Launch(v); },
-			[&]() { return IsTrigger(TriggerType::KOGETSU); },
+			[this]() { return IsMain(TriggerType::KOGETSU); },
 			[&]() { AnimePlay(CHARACTER_ANIME::DashReady); },
 			[&]() { AnimePlay(CHARACTER_ANIME::DashLoop); },
 			[&]() { AnimePlay(CHARACTER_ANIME::DashSlashA1); },
@@ -298,6 +300,19 @@ void Jazz::Load(void)
 			[&]() {ChangeState(STATE::Idle); },
 			[&]() {AttackOn(); },
 			[&]() {AttackOff(); }
+		)
+	);
+
+	// 旋空
+	AddState(
+		STATE::Senku,
+		new PlayerSenkuState(
+			*subSlot.set.at(TriggerType::SENKU),
+			[this]() { return IsBoth(TriggerType::KOGETSU, TriggerType::SENKU); },
+			[&]() { AnimePlay(CHARACTER_ANIME::SHEATHED); },
+			[&]() { AnimePlay(CHARACTER_ANIME::DRAW); },
+			[&]() {ChangeState(STATE::Idle); },
+			[&]() {return GetAnimeRatio(); }
 		)
 	);
 
@@ -320,11 +335,15 @@ void Jazz::Load(void)
 	// 「グラスホッパー」」->「弧月」の自動遷移登録
 	RegisterStateTransition(STATE::GrasshopperJump, STATE::Kogetsu);
 
-
 	//「待機状態」->「グラスホッパー」の自動遷移登録
 	RegisterStateTransition(STATE::Idle, STATE::GrasshopperJump);
 	// 「移動状態」->「グラスホッパー」の自動遷移登録
 	RegisterStateTransition(STATE::Move, STATE::GrasshopperJump);
+
+	// 「待機状態」->「移動状態」の自動遷移登録
+	RegisterStateTransition(STATE::Idle, STATE::Senku);
+	// 「移動状態」->「待機状態」の自動遷移登録
+	RegisterStateTransition(STATE::Move, STATE::Senku);
 
 #pragma endregion
 }
@@ -395,7 +414,7 @@ void Jazz::SubUpdate(void)
 	if (isAim) { AimRotate(); }
 
 	// ハウンドを装備している間だけロックオンする
-	lockOn.Update(subSlot.currentID == TriggerType::HOUND || mainSlot.currentID == TriggerType::KOGETSU);
+	lockOn.Update(IsSub(TriggerType::HOUND) || IsMain(TriggerType::KOGETSU));
 }
 
 void Jazz::OnGrasshopperLaunch(bool isStraightUp)
@@ -422,7 +441,7 @@ void Jazz::UpdateKogetsuSheath(void)
 
 	// Idle と Kogetsu(攻撃)ステートのときだけ手に持つ
 	const STATE s = static_cast<STATE>(GetState());
-	kogetsu->SetSheathed(!(s == STATE::Kogetsu));
+	kogetsu->SetSheathed(!(s == STATE::Kogetsu || s == STATE::Idle));
 }
 
 void Jazz::WeaponChange(TriggerType type)
@@ -532,11 +551,6 @@ void Jazz::SubDraw(void)
 	lockOn.DrawMarker();
 
 	//DrawFormatString(0, 120, 0x000000, "%f,%f,%f", trans.pos.x, trans.pos.y, trans.pos.z);
-}
-
-bool Jazz::IsTrigger(TriggerType trigger)
-{
-	return mainSlot.currentID == trigger;
 }
 
 void Jazz::AimRotate(void)

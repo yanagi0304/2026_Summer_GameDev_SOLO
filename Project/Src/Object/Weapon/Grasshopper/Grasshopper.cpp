@@ -56,6 +56,12 @@ void Grasshopper::OnEquip(void)
 	SetIsDraw(false);
 }
 
+void Grasshopper::OnUnequip(void)
+{
+	SetJudgeFlg(false);
+	SetIsDraw(false);
+}
+
 void Grasshopper::Create(void)
 {
 	SetIsDraw(true);

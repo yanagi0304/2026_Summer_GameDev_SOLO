@@ -10,23 +10,21 @@
 #include "../../Common/MotionController/GroundMotionController.h"
 
 PlayerMoveState::PlayerMoveState(
-	float MOVE_SPEED, float DASH_SPEED_RATE, float DASH_STAMINA_MAX,
+	float MOVE_SPEED, float DASH_SPEED_RATE,
 
 	GroundMotionController& motion,
 
 	std::function<void(void)> playAnimeWalk,
 	std::function<void(void)> playAnimeRun
 ) :
-	MOVE_SPEED(MOVE_SPEED), DASH_SPEED_RATE(DASH_SPEED_RATE), DASH_STAMINA_MAX(DASH_STAMINA_MAX),
+	MOVE_SPEED(MOVE_SPEED), DASH_SPEED_RATE(DASH_SPEED_RATE),
 
 	motion(motion),
 
 	playAnimeWalk(playAnimeWalk),
 	playAnimeRun(playAnimeRun),
 
-	isDash(false),
-	dashStamina(DASH_STAMINA_MAX),
-	isTired(false)
+	isDash(false)
 {
 	motion.SetMoveSpeed(MOVE_SPEED);
 }
@@ -51,7 +49,7 @@ void PlayerMoveState::Update(void)
 	Vector3 inputVec = InputVec();
 
 	// ダッシュフラグを立てる(移動中じゃなければ、ダッシュフラグは変えない)
-	isDash = (isTired) ? false : Input::GetIns().GetInfo(KEY_TYPE::PlayerDash).now && inputVec != 0.0f;
+	isDash = Input::GetIns().GetInfo(KEY_TYPE::PlayerDash).now && inputVec != 0.0f;
 
 	// 移動量の最大値を更新する
 	motion.SetMoveSpeed((isDash) ? MOVE_SPEED * DASH_SPEED_RATE : MOVE_SPEED * inputVec.Length());
@@ -67,16 +65,6 @@ void PlayerMoveState::Update(void)
 
 		// ダッシュスタミナを更新 / アニメーションを更新
 		if (isDash) {
-
-			// ダッシュしているときはスタミナを減らす
-			dashStamina -= TimeScale::Get();
-			if (dashStamina <= 0.0f) {
-				dashStamina = 0.0f;
-
-				// 息切れ
-				isTired = true;
-			}
-
 			// ダッシュしているときは走るアニメーションにする
 			playAnimeRun();
 		}
@@ -91,20 +79,6 @@ void PlayerMoveState::Exit(void)
 {
 	isDash = false;
 	motion.SetMoveSpeed(MOVE_SPEED);
-}
-
-void PlayerMoveState::AlwaysUpdate(void)
-{
-	// ダッシュしていないときはスタミナを回復させる
-	if (!isDash) {
-		dashStamina += 10*TimeScale::Get();
-		if (dashStamina >= DASH_STAMINA_MAX) {
-			dashStamina = DASH_STAMINA_MAX;
-
-			// 息切れ回復
-			isTired = false;
-		}
-	}
 }
 
 Vector3 PlayerMoveState::InputVec(void) const
