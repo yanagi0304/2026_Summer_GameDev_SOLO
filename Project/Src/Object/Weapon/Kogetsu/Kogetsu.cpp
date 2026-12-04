@@ -80,17 +80,19 @@ void Kogetsu::Off(void)
 void Kogetsu::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other,
 	const CollisionResult& result)
 {
-	if (other.GetTag() != COLLIDER_TAG::Mannequin) { return; }
-	CuttableActor* target = dynamic_cast<CuttableActor*>(other.GetActor());
-	if (target == nullptr) { return; }
-	// この一振りで切った相手は除く
-	if (target->GetLastCutId() == cutId_) { return; }
+	// 斬る(切断)処理は、いったん止めている
+//	if (other.GetTag() != COLLIDER_TAG::Mannequin) { return; }
+//	CuttableActor* target = dynamic_cast<CuttableActor*>(other.GetActor());
+//	if (target == nullptr) { return; }
+//	// この一振りで切った相手は除く
+//	if (target->GetLastCutId() == cutId_) { return; }
 
-	CutPlane plane;
-	// 突き・停止中は見送る
-	if (!slash_.GetPlane(plane)) { return; }
-	// リクエストをキューに追加する
-	CutRequestQueue::Push(target, plane, cutId_);
+//	CutPlane plane;
+//	// 突き・停止中は見送る
+//	if (!slash_.GetPlane(plane)) { return; }
+//	// リクエストをキューに追加する
+//	CutRequestQueue::Push(target, plane, cutId_);
+
 }
 
 void Kogetsu::OnEquip(void)
@@ -141,8 +143,6 @@ namespace
 // 更新処理: 右手に追従し、刀身の軌跡を更新する
 void Kogetsu::SubUpdate(void)
 {
-	// 生成演出を進める。終わったら通常の描画に切り替える
-	if (spawnEffect != nullptr)
 	// 出撃中、最初に手に持ったときだけトリオンを消費する(ブレードの生成)
 	// (SubUpdate は装備中だけ呼ばれるので、装備していない間は消費しない)
 	if (!isSheathed && !trionUsed)
@@ -150,6 +150,8 @@ void Kogetsu::SubUpdate(void)
 		trionUsed = true;
 		UseTrion(trionCost);
 	}
+	// 生成演出を進める。終わったら通常の描画に切り替える
+	if (spawnEffect != nullptr)
 	{
 		spawnFrame += TimeScale::Get();
 		if (spawnFrame >= spawnParams.frames)
