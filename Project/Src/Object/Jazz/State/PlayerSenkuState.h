@@ -43,6 +43,9 @@ public:
 	// 狙い中の刃の線を、画面に描く（狙い中でなければ何もしない）
 	void DrawAimLine(void) const;
 
+	// 狙っている間の画面の演出(周りを暗くする)
+	void DrawAimScreenEffect(void) const;
+
 private:
 
 	// 攻撃ステップ

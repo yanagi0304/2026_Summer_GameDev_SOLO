@@ -181,6 +181,9 @@ void PlayerSenkuState::DrawAimLine(void) const
 {
 	if (!isAiming) { return; }
 
+	// 周りを暗くする
+	DrawAimScreenEffect();
+
 	const float cx = static_cast<float>(Application::SCREEN_SIZE_X_HALF);
 	const float cy = static_cast<float>(Application::SCREEN_SIZE_Y_HALF);
 
@@ -206,6 +209,49 @@ void PlayerSenkuState::DrawAimLine(void) const
 
 	// 中心の目印
 	DrawCircleAA(cx, cy, 6.0f, 24, GetColor(255, 220, 120), FALSE, 2.0f);
+
+	SetDrawBlendMode(blendMode, blendParam);
+}
+
+
+void PlayerSenkuState::DrawAimScreenEffect(void) const
+{
+	const int w = Application::SCREEN_SIZE_X_HALF * 2;
+	const int h = Application::SCREEN_SIZE_Y_HALF * 2;
+	const float cx = static_cast<float>(Application::SCREEN_SIZE_X_HALF);
+	const float cy = static_cast<float>(Application::SCREEN_SIZE_Y_HALF);
+
+	// 構え始めは薄く、だんだん濃くする
+	const float fade = (std::min)(1.0f, static_cast<float>(aimFrames) / 12.0f);
+
+	int blendMode = DX_BLENDMODE_NOBLEND;
+	int blendParam = 0;
+	GetDrawBlendMode(&blendMode, &blendParam);
+
+	// ---- 周りを暗くする(画面の外側ほど濃い枠を重ねる) ----
+	constexpr int BAND_NUM = 14;
+	const int bandW = (std::max)(1, static_cast<int>(w * 0.22f / BAND_NUM));
+	const int bandH = (std::max)(1, static_cast<int>(h * 0.22f / BAND_NUM));
+
+	for (int i = 0; i < BAND_NUM; ++i)
+	{
+		const float rate = 1.0f - static_cast<float>(i) / BAND_NUM;
+		const int alpha = static_cast<int>(170.0f * rate * rate * fade);
+		if (alpha <= 0) { continue; }
+
+		SetDrawBlendMode(DX_BLENDMODE_ALPHA, alpha);
+
+		const int x0 = i * bandW;
+		const int y0 = i * bandH;
+		const int x1 = w - i * bandW;
+		const int y1 = h - i * bandH;
+		const unsigned int black = GetColor(0, 0, 0);
+
+		DrawBox(x0, y0, x1, y0 + bandH, black, TRUE);
+		DrawBox(x0, y1 - bandH, x1, y1, black, TRUE);
+		DrawBox(x0, y0 + bandH, x0 + bandW, y1 - bandH, black, TRUE);
+		DrawBox(x1 - bandW, y0 + bandH, x1, y1 - bandH, black, TRUE);
+	}
 
 	SetDrawBlendMode(blendMode, blendParam);
 }
