@@ -172,16 +172,17 @@ void SenkuSlash::CreateVertices(void)
 	}
 }
 
-void SenkuSlash::Emit(const Vector3& pos, const Vector3& dir, float lifeSec)
+void SenkuSlash::Emit(const Vector3& pos, const Vector3& dir, const Vector3& bladeAxis, float lifeSec)
 {
 	// 向きが0なら正面にして、正規化する
 	Vector3 forward = dir;
 	if (forward.Length() < 1.0e-4f) { forward = Vector3(0.0f, 0.0f, 1.0f); }
 	forward = forward.Normalized();
 
-	// 左右方向(真上と平行にならないように補助軸を選ぶ)
-	const Vector3 helper = std::abs(forward.y) < 0.99f ? Vector3(0.0f, 1.0f, 0.0f) : Vector3(1.0f, 0.0f, 0.0f);
-	const Vector3 right = helper.Cross(forward).Normalized();
+	// 刃の向き(飛ぶ向きと垂直になるよう、飛ぶ向きの成分を取り除く)
+	Vector3 right = bladeAxis - forward * bladeAxis.Dot(forward);
+	if (right.Length() < 1.0e-4f) { right = Vector3(1.0f, 0.0f, 0.0f); }
+	right = right.Normalized();
 
 	state.pos = pos;
 	state.forward = forward;

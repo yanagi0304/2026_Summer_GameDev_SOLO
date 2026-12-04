@@ -97,7 +97,7 @@ void ShoulderCamera::NormalUpdate(void)
 
     //‰ñ“]“ü—Í‚ðŽæ“¾‚µ‚ÄŠp“x‚É”½‰f‚·‚é
     Vector3 input;
-    if (RotationInput(input)) {
+    if (!rotationLocked && RotationInput(input)) {
 
         const float scale = rotPower * GetTimeScale();
 

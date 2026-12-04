@@ -1,12 +1,17 @@
 #include "Senku.h"
 #include <DxLib.h>
 #include <cmath>
+
 #include "../../Common/Collider/BoxCollider.h"
 #include "../../Common/PhysicsBody/PhysicsBody.h"
 #include "../../../Manager/TimeScale/TimeScale.h"
 #include "../../Common/Effect/SenkuSlash/SenkuSlash.h"
 #include "../../Mannequin/Mannequin.h"
 #include "../../Common/MeshSlicer/CutRequestQueue.h"
+
+#include "../../../Utility/Utility.h"
+
+#include "../../../Application/Application.h"
 
 Senku::Senku(const Transform& ownerTrans, const DecreaseTrionFunc& decreaseTrion)
 	:WeaponBase(ownerTrans, "Data/Parameter/Weapon/Grasshopper/", decreaseTrion),
@@ -49,14 +54,17 @@ void Senku::OnUnequip(void)
 
 void Senku::On(void)
 {
-	// 更新を有効にする(WeaponBase::Update は有効でないと動かない)。
 	// OnEquip で描画・判定が切られるので、その後で入れ直す
 	SetIsActive(true);
 	SetIsDraw(true);
 	SetJudgeFlg(true);
 
-	slash.Reset();
-	cutId = CutRequestQueue::IssueCutId();   // 一振りごとに新しいID
+	// 飛んでいる最中に呼ばれても、切断の状態は作り直さない(Fireで作り直している)
+	if (state != STATE::Flying)
+	{
+		slash.Reset();
+		cutId = CutRequestQueue::IssueCutId();
+	}
 }
 
 void Senku::Off(void)
@@ -69,15 +77,31 @@ void Senku::SubInit(void)
 {
 }
 
-void Senku::Fire(const Vector3& dir)
+void Senku::Fire(const Quaternion& camRot, float screenAngle)
 {
-	// 向きが0に近いときは、いまの向きのまま飛ばす
-	if (dir.LengthSq() > 1.0e-6f) { moveDir = dir.Normalized(); }
+	// カメラの座標系
+	const Vector3 camRight = camRot.Rotate(Vector3(1.0f, 0.0f, 0.0f));
+	const Vector3 camUp = camRot.Rotate(Vector3(0.0f, 1.0f, 0.0f));
+
+	// 飛ぶ向きは、カメラの正面
+	moveDir = camRot.Rotate(Vector3(0.0f, 0.0f, 1.0f)).Normalized();
+
+	// 刃の向きは、画面上の角度を、カメラの右・上方向で表したもの
+	bladeAxis = (camRight * std::cos(screenAngle) + camUp * std::sin(screenAngle)).Normalized();
+
+	// 当たり判定の箱の向き
+	Quaternion boxRot = camRot * Quaternion::FromRotationZ(screenAngle);
+	// 座標系の違いで回る向きが逆になる場合は、反対向きに回す
+	if (std::abs(boxRot.Rotate(Vector3(1.0f, 0.0f, 0.0f)).Dot(bladeAxis)) < 0.99f)
+	{
+		boxRot = camRot * Quaternion::FromRotationZ(-screenAngle);
+	}
+	trans.SetRotation(boxRot);
 
 	state = STATE::Flying;
 	lifeLeft = LIFE_FRAMES;
 
-	// 一振りごとに切断の状態を作り直す(最初の位置を記録しておく)
+	// 一振りごとに切断の状態を作り直す
 	slash.Reset();
 	cutId = CutRequestQueue::IssueCutId();
 	UpdateBlade();
@@ -91,7 +115,7 @@ void Senku::Fire(const Vector3& dir)
 	if (body != nullptr) { body->SetVelocity(moveDir * SPEED); }
 
 	// 斬撃の見た目を出す
-	if (slashEffect != nullptr) { slashEffect->Emit(trans.pos, moveDir, LIFE_FRAMES / 60.0f); }
+	if (slashEffect != nullptr) { slashEffect->Emit(trans.pos, moveDir, bladeAxis, LIFE_FRAMES / 60.0f); }
 }
 
 void Senku::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const CollisionResult& result)
@@ -107,15 +131,13 @@ void Senku::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const Co
 	if (!slash.GetPlane(plane)) { return; }
 	// リクエストをキューに追加する
 	CutRequestQueue::Push(target, plane, cutId);
+
 }
 
 void Senku::UpdateBlade(void)
 {
-	// 刃は、進む向きに対して左右に伸びる線(見た目の帯と同じ向き)
-	const Vector3 up = std::abs(moveDir.y) < 0.99f ? Vector3(0.0f, 1.0f, 0.0f) : Vector3(1.0f, 0.0f, 0.0f);
-	const Vector3 right = up.Cross(moveDir).Normalized();
-
-	slash.Update(trans.pos - right * BLADE_HALF, trans.pos + right * BLADE_HALF);
+	// 刃は bladeAxis の向きに伸びる線
+	slash.Update(trans.pos - bladeAxis * BLADE_HALF, trans.pos + bladeAxis * BLADE_HALF);
 }
 
 void Senku::Finish(void)
@@ -145,7 +167,7 @@ void Senku::SubUpdate(void)
 		// 斬撃の見た目を、いまの位置に合わせる
 		if (slashEffect != nullptr) { slashEffect->Follow(trans.pos); }
 
-		// 切断面の元になる刃の位置を更新する(これがないと切れない)
+		// 切断面の元になる刃の位置を更新する
 		UpdateBlade();
 
 		// 発射した向きのまま、速度を保って進む
@@ -166,10 +188,10 @@ void Senku::SubUpdate(void)
 	// オーナーの前方向
 	const Vector3 forward = ownerTrans.VTrans(Vector3(0.0f, 0.0f, 1.0f));
 
-	// 座標(オフセットも持ち主の向きに合わせて回す)
+	// 座標
 	trans.pos = framePos + ownerTrans.VTrans(Offset) + forward * 80.0f;
 
-	// 向きも持ち主に合わせる(当たり判定の箱が持ち主の正面を向くように)
+	// 向きも持ち主に合わせる
 	trans.rotation = ownerTrans.rotation;
 }
 

@@ -24,11 +24,14 @@ public:
 	void On(void) override;
 	void Off(void) override;
 
-    // 向きを指定して飛ばす（dirは正規化されていなくてよい）
-    void Fire(const Vector3& dir);
+    // 飛ばす
+    // camRot: カメラの回転（カメラの正面へ飛び、画面の右・上方向が刃の角度の基準になる）
+    // screenAngle: 画面上の刃の角度（ラジアン。0=水平、π/2=垂直。上が正）
+    void Fire(const Quaternion& camRot, float screenAngle);
 
     // 当たり判定
 	void OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const CollisionResult& result) override;
+
 
 private:
 
@@ -64,7 +67,11 @@ private:
 #pragma region 変数
 
     STATE state = STATE::Hold;
+    // 飛ぶ向き
     Vector3 moveDir = Vector3::Zonly(1.0f);
+    // 刃が伸びる向き（飛ぶ向きと垂直。見た目・切断面・当たり判定の箱で共通に使う）
+    Vector3 bladeAxis = Vector3(1.0f, 0.0f, 0.0f);
+
     float lifeLeft = 0.0f;
 
     // 斬撃の見た目（頂点シェーダーで描く。子アクターとして持つ）

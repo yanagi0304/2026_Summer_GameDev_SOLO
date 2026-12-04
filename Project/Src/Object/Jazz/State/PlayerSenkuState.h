@@ -1,6 +1,7 @@
 #pragma once
 #include "../../Common/CharacterBase/CharacterStateBase.h"
 #include "../../../Common/Vector3.h"
+#include "../../../Common/Quaternion.h"
 
 class WeaponBase;
 
@@ -20,8 +21,11 @@ public:
 
 		std::function<float(void)> getAnimeRatio,
 
-		// 旋空を飛ばす向きを取得する関数
-		std::function<Vector3(void)> getAimDir
+		// カメラの回転を取得する関数（飛ばす向きと、刃の角度の基準になる）
+		std::function<Quaternion(void)> getCameraRotation,
+
+		// カメラの回転を止める／戻す関数
+		std::function<void(bool)> setCameraLock
 	);
 
 	~PlayerSenkuState()override = default;
@@ -35,6 +39,9 @@ public:
 	void Update(void)override;
 	// 状態遷移前1度行う終了処理
 	void Exit(void)override;
+
+	// 狙い中の刃の線を、画面に描く（狙い中でなければ何もしない）
+	void DrawAimLine(void) const;
 
 private:
 
@@ -72,13 +79,37 @@ private:
 	// アニメーションの再生比率を取得する関数のポインタ
 	std::function<float(void)> getAnimeRatio;
 
-	// 飛ばす向きを取得する関数
-	std::function<Vector3(void)> getAimDir;
+	// カメラの回転を取得する関数
+	std::function<Quaternion(void)> getCameraRotation;
+
+	// カメラの回転を止める／戻す関数
+	std::function<void(bool)> setCameraLock;
 
 #pragma endregion
 
-	// 攻撃ステップ
+	// 現在のステップ
 	STEP step;
+
+	// 狙いに入る（カメラを固定し、マウスを角度入力用に開放する）
+	void BeginAim(void);
+
+	// 狙いを終える（カメラとマウスを元に戻す）
+	void EndAim(void);
+
+	// スティック／マウスから、刃の角度を更新する
+	void UpdateAimAngle(void);
+
+	// 狙い中か
+	bool isAiming = false;
+
+	// 画面上の刃の角度（ラジアン。0=水平、π/2=垂直。上が正）
+	float aimAngle = 0.0f;
+
+	// 入力が示している刃の角度（aimAngleは、これへなめらかに近づく）
+	float aimTarget = 0.0f;
+
+	// 構え始めてからのフレーム数(画面の演出の濃さに使う)
+	int aimFrames = 0;
 
 };
 

@@ -30,6 +30,12 @@ public:
     //エイム中か
     bool IsAiming(void)const { return isAiming; }
 
+    // 視点の回転を止める（旋空の狙い中など、カメラを固定したいときに使う）
+    void SetRotationLocked(bool flg) { rotationLocked = flg; }
+
+    // 視点の回転が止められているか
+    bool IsRotationLocked(void)const { return rotationLocked; }
+
     //エイム保管率を取得
     float GetAimRate(void) const { return aimRate; }
 
@@ -68,6 +74,9 @@ private:
 
     //エイム中か
     bool isAiming;
+
+    //視点の回転を止めているか
+    bool rotationLocked = false;
 
     //エイム保管率
     float aimRate;

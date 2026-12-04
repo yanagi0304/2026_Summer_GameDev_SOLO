@@ -313,7 +313,13 @@ void Jazz::Load(void)
 			[&]() { AnimePlay(CHARACTER_ANIME::DRAW); },
 			[&]() {ChangeState(STATE::Idle); },
 			[&]() {return GetAnimeRatio(); },
-			[&]() { return trans.VTrans(Vector3(0.0f, 0.0f, 1.0f)); }
+			// 旋空は、カメラの正面へ飛ばす
+			[]() { return CurrentCamera::Get().GetRotation(); },
+			// 狙っている間は、カメラの回転を止める
+			[](bool lock) {
+				ShoulderCamera* cam = dynamic_cast<ShoulderCamera*>(&CurrentCamera::Get());
+				if (cam != nullptr) { cam->SetRotationLocked(lock); }
+			}
 		)
 	);
 
@@ -341,10 +347,14 @@ void Jazz::Load(void)
 	// 「移動状態」->「グラスホッパー」の自動遷移登録
 	RegisterStateTransition(STATE::Move, STATE::GrasshopperJump);
 
-	// 「待機状態」->「移動状態」の自動遷移登録
+	// 「待機状態」->「旋空」の自動遷移登録
 	RegisterStateTransition(STATE::Idle, STATE::Senku);
-	// 「移動状態」->「待機状態」の自動遷移登録
+	// 「移動状態」->「旋空」の自動遷移登録
 	RegisterStateTransition(STATE::Move, STATE::Senku);
+	// 「ジャンプ」->「旋空」の自動遷移登録
+	RegisterStateTransition(STATE::Jump, STATE::Senku);
+	// 「グラスホッパー」」->「旋空」の自動遷移登録
+	RegisterStateTransition(STATE::GrasshopperJump, STATE::Senku);
 
 #pragma endregion
 }
@@ -550,6 +560,9 @@ void Jazz::SubDraw(void)
 
 	// ロックオン中の目標の印
 	lockOn.DrawMarker();
+
+	// 旋空の狙い中は、刃の線を画面に出す
+	static_cast<PlayerSenkuState&>(GetStateIns(STATE::Senku)).DrawAimLine();
 
 	//DrawFormatString(0, 120, 0x000000, "%f,%f,%f", trans.pos.x, trans.pos.y, trans.pos.z);
 }

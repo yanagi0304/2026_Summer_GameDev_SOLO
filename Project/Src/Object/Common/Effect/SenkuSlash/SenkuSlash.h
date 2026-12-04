@@ -22,8 +22,8 @@ public:
 	void Load(void) override;
 
 	// 斬撃を出す
-	// pos: 斬撃の中心位置 / dir: 進む向き / lifeSec: 消えるまでの時間(秒)
-	void Emit(const Vector3& pos, const Vector3& dir, float lifeSec);
+	// pos: 斬撃の中心位置 / dir: 進む向き / bladeAxis: 刃が伸びる向き(dirと垂直) / lifeSec: 消えるまでの時間(秒)
+	void Emit(const Vector3& pos, const Vector3& dir, const Vector3& bladeAxis, float lifeSec);
 
 	// 斬撃の位置を合わせる(飛んでいる間、毎フレーム呼ぶ)
 	void Follow(const Vector3& pos);
