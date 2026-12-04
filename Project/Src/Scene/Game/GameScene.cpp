@@ -98,6 +98,9 @@ void GameScene::SubPostLoad(void)
 
 void GameScene::SubPostInit(void)
 {
+	// ゲームのBGMを流す(ループ。シーンを離れるとChangeSceneで破棄される)
+	Snd::GetIns().Play("BGM_GAME");
+
 	NavDebugInit();
 	//AddPostEffect(new FocusLinesPostEffect(1.5f, 18.0f, 100.0f));
 	
