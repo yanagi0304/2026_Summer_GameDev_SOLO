@@ -145,7 +145,17 @@ public:
 	// 攻撃を受ける(トリオンが減り、攻撃者から離れる向きへ少し吹き飛ぶ)
 	void ReceiveAttack(float damage, const Vector3& attackerPos);
 
+	// 攻撃判定が当たったことにして、そのダメージを返す(1回の攻撃につき1回だけtrue)
+	// 当たられた側が OnCollision で呼び、返ったダメージを ReceiveAttack に渡す
+	bool ConsumeAttackHit(float& outDamage);
+
+	// 残りのトリオンをすべて失わせる(即死。死亡の処理は OnDeath が行う)
+	void Kill(void);
+
 protected:
+
+	// トリオンが0になった瞬間に、1回だけ呼ばれる(死亡時の動きは、継承先が決める)
+	virtual void OnDeath(void) {}
 
 	// 移動制御(GroundMotionController)の接地判定の参照先として渡す。
 	// 接地フラグは、縁石の角などに押し上げられると、地面のすぐ近くにいても外れてジャンプできなくなるので、
@@ -235,9 +245,6 @@ protected:
 
 	// 判定を消す
 	void AttackOff(void);
-
-	// OnCollision の先頭で呼ぶ。攻撃判定の衝突ならtrue(相手が攻撃対象なら、ダメージも与える)
-	bool HandleAttackCollision(COLLIDER_TAG ownTag, const ColliderBase& other);
 
 #pragma endregion
 

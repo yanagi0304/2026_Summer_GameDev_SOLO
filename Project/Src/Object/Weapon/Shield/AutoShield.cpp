@@ -6,6 +6,7 @@
 
 #include "../../Common/Collider/CapsuleCollider.h"
 #include "../Asteroid/Asteroid.h"
+#include "../../../Manager/Camera/CurrentCamera.h"
 
 namespace
 {
@@ -95,6 +96,9 @@ void AutoShield::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, con
 	cluster.dirs.push_back(cluster.center);
 	cluster.halfAngle = std::atan(BASE_HALF_SIZE / SHIELD_RADIUS);
 	cluster.distance = t;
+
+	TimeScale::GetIns().HitStop(2);
+	CurrentCamera::Get().Shake(18.0f, 5);
 
 	clusters.push_back(cluster);
 }

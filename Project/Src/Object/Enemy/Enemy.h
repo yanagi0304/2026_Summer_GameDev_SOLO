@@ -92,6 +92,9 @@ public:
 	void Defeat(void) { defeated = true; }
 	bool IsDefeated(void)const { return defeated; }
 
+	// トリオンが0になったら、倒れた状態にする(ゲームオーバーにはならない)
+	void OnDeath(void) override { Defeat(); }
+
 	// 射撃型が持っている弾をすべて out に足す(射撃型でなければ何もしない)
 	void CollectBullets(std::vector<Asteroid*>& out)const;
 

@@ -68,6 +68,9 @@ public:
 	// 進行方向を取得する
 	const Vector3& GetDirection(void) const { return moveDir_; }
 
+	// 当たられた側(プレイヤーなど)が、与えるダメージと進む向きを受け取る(1発につき1回だけtrue)
+	bool ConsumeHit(float& outDamage, Vector3& outDir);
+
 	// 当たり判定の通知
 	void OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const CollisionResult& result) override;
 
@@ -112,6 +115,9 @@ private:
 
 	// 進行方向
 	Vector3 moveDir_;
+
+	// 当たった分のダメージを、すでに渡したか(撃つたびに戻す)
+	bool hitConsumed_ = false;
 
 	// 軌跡
 	std::deque<Vector3> trail_;

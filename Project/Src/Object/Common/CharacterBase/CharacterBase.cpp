@@ -17,6 +17,7 @@
 #include "../../../Manager/Collision/CurrentCollisionManager.h"
 
 #include "../AnimationController/AnimationController.h"
+#include "../../../Manager/Camera/CurrentCamera.h"
 
 CharacterBase::CharacterBase() :
 	ActorBase(),
@@ -309,7 +310,13 @@ void CharacterBase::SetPositionCorrection(bool enabled) { anime->SetPositionCorr
 #pragma endregion
 
 void CharacterBase::SetTrionMax(float max) { trion->SetMax(max); }
-void CharacterBase::DecreaseTrion(const float decrease) { trion->Decrease(decrease); }
+void CharacterBase::DecreaseTrion(const float decrease)
+{
+	// Decrease は、すでに死んでいれば false を返す。減らした結果死んだときだけ OnDeath を呼ぶ
+	if (trion->Decrease(decrease) && trion->IsDead()) { OnDeath(); }
+}
+
+void CharacterBase::Kill(void) { DecreaseTrion(trion->GetTrionCurrent()); }
 float CharacterBase::GetTrionRatio(void) const{ return trion->GetRatio(); }
 bool CharacterBase::IsDeadCharacter(void) const{ return trion->IsDead(); }
 
@@ -346,20 +353,13 @@ void CharacterBase::AttackOff(void)
 	if (attackCollider != nullptr) { attackCollider->SetJudgeFlg(false); }
 }
 
-bool CharacterBase::HandleAttackCollision(COLLIDER_TAG ownTag, const ColliderBase& other)
+bool CharacterBase::ConsumeAttackHit(float& outDamage)
 {
-	// 攻撃判定以外の衝突は、呼び出し元に任せる
-	if (attackCollider == nullptr || ownTag != attackTag) { return false; }
-
-	// 判定が出ていない、すでに当てた、相手が攻撃対象でない、なら何もしない
-	if (!attackActive || attackHit) { return true; }
-	if (other.GetTag() != attackTargetTag) { return true; }
-
-	CharacterBase* target = dynamic_cast<CharacterBase*>(other.GetActor());
-	if (target == nullptr) { return true; }
+	// 判定が出ていない、またはこの攻撃ですでに当てた
+	if (!attackActive || attackHit) { return false; }
 
 	attackHit = true;
-	target->ReceiveAttack(attackDamage, trans.pos);
+	outDamage = attackDamage;
 	return true;
 }
 

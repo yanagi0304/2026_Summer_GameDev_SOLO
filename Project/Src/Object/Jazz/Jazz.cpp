@@ -26,6 +26,7 @@
 
 #include "../Weapon/WeaponBase.h"
 #include "../Weapon/Kogetsu/Kogetsu.h"
+#include "../../Scene/SceneManager.h"
 #include "../Weapon/Asteroid/Asteroid.h"
 #include "../Weapon/Manager/ShooterManager.h"
 #include "../Weapon/Shield/Shield.h"
@@ -361,18 +362,45 @@ void Jazz::Load(void)
 
 void Jazz::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const CollisionResult& result)
 {
-	switch (other.GetTag())
+	// 自分(本体)が受ける攻撃だけを見る
+	if (ownTag != COLLIDER_TAG::Player) { return; }
+
+	// 敵の近接攻撃
+	if (other.GetTag() == COLLIDER_TAG::EnemyAttack)
 	{
-	case COLLIDER_TAG::Grasshopper:
-		
-		break;
-	default:
-		break;
+void Jazz::OnDeath(void)
+{
+	SceneManager::GetIns().ChangeSceneFade(SCENE_ID::GameOver);
+}
+
+		CharacterBase* attacker = dynamic_cast<CharacterBase*>(other.GetActor());
+		float damage = 0.0f;
+		if (attacker != nullptr && attacker->ConsumeAttackHit(damage))
+		{
+			ReceiveAttack(damage, attacker->GetTrans().pos);
+			TimeScale::GetIns().HitStop(4);
+			CurrentCamera::Get().Shake(20.0f, 10);
+		}
 	}
 }
 
 void Jazz::SubInit(void)
 {
+
+	// 敵の弾(進む向きへ吹き飛ぶように、攻撃者の位置は弾の後ろにする)
+	if (other.GetTag() == COLLIDER_TAG::EnemyAsteroid)
+	{
+		Asteroid* bullet = dynamic_cast<Asteroid*>(other.GetActor());
+		float damage = 0.0f;
+		Vector3 dir;
+		if (bullet != nullptr && bullet->ConsumeHit(damage, dir))
+		{
+			ReceiveAttack(damage, bullet->GetTrans().pos - dir * 100.0f);
+			TimeScale::GetIns().HitStop(2);
+			CurrentCamera::Get().Shake(15.0f, 10);
+		}
+	}
+
 	trans.pos = Vector3(0.0f, 0.0f, 0.0f);
 	trans.scale = GetParameterToVector3("Init", "Scale");
 	// サブ武器は、UIの先頭に表示しているハウンドを装備して始める

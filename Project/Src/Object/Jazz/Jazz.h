@@ -167,6 +167,9 @@ private:
 
 	void SubDraw(void)override;
 
+	// トリオンが0になったら、ゲームオーバーにする
+	void OnDeath(void) override;
+
 	// メインスロットに指定の武器がセットされているか
 	bool IsMain(TriggerType t) const { return mainSlot.currentID == t; }
 	// サブスロットに指定の武器がセットされているか

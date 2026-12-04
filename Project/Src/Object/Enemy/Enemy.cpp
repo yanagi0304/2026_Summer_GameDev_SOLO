@@ -26,6 +26,7 @@
 
 #include "../Weapon/Kogetsu/Kogetsu.h"
 #include "../Common/Effect/PolyDecompose/PolyDecompose.h"
+#include "../../Manager/Camera/CurrentCamera.h"
 
 Enemy::Enemy(const NavContext& nav, const Vector3* targetPos, const Vector3& spawnPos, const std::vector<Enemy*>* peers, int baseModel, const Combat& combat) :
 	CharacterBase(PARAMETER_PATH),
@@ -461,13 +462,19 @@ void Enemy::DrawDebug(void)const
 
 void Enemy::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const CollisionResult& result)
 {
-	// 攻撃判定の当たり(プレイヤーにダメージを与える)
-	if (HandleAttackCollision(ownTag, other)) { return; }
+	// 敵自身の攻撃判定が当たった分は、受けた側(プレイヤー)が Jazz::OnCollision で処理する
+	if (ownTag == COLLIDER_TAG::EnemyAttack) { return; }
 
-	if (other.GetTag() != COLLIDER_TAG::Asteroid && other.GetTag() != COLLIDER_TAG::PlayerAttack) { return; }
+	if (other.GetTag() != COLLIDER_TAG::Asteroid && other.GetTag() != COLLIDER_TAG::PlayerAttack 
+		&& other.GetTag() != COLLIDER_TAG::Senku) { return; }
 
-	Defeat();
+	// 倒れたあとも当たり判定は毎フレーム呼ばれるので、演出は最初の1回だけにする
+	// (繰り返すとヒットストップが積み重なって、止まったまま戻らなくなる)
+	if (defeated) { return; }
 
+	TimeScale::GetIns().HitStop(8);
+	CurrentCamera::Get().Shake(80.0f, 10);
+	Kill();
 }
 
 void Enemy::Draw(void)

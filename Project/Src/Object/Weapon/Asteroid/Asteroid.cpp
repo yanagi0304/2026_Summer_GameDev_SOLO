@@ -111,6 +111,7 @@ void Asteroid::Fire(const Vector3& dir)
 	targetId_ = config.getLockOnId ? config.getLockOnId() : std::nullopt;
 
 	state_ = STATE::Flying;
+	hitConsumed_ = false;
 	lifeLeft_ = config.lifeFrames;
 
 	// 一定速度の弾は、撃った瞬間に速度を与える
@@ -118,6 +119,16 @@ void Asteroid::Fire(const Vector3& dir)
 
 	// 飛んでいる間だけ当たり判定を有効にする
 	SetJudgeFlg(true);
+}
+
+bool Asteroid::ConsumeHit(float& outDamage, Vector3& outDir)
+{
+	if (hitConsumed_ || config.damage <= 0.0f) { return false; }
+
+	hitConsumed_ = true;
+	outDamage = config.damage;
+	outDir = moveDir_;
+	return true;
 }
 
 void Asteroid::Recall(void)
@@ -141,13 +152,7 @@ void Asteroid::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const
 	// 設定された相手以外には反応しない
 	if (std::find(config.hitTags.begin(), config.hitTags.end(), tag) == config.hitTags.end()) { return; }
 
-	// ダメージを持つ弾は、当たったキャラに与える
-	if (config.damage > 0.0f) {
-		if (CharacterBase* target = dynamic_cast<CharacterBase*>(other.GetActor())) {
-			// 弾の進む向きへ吹き飛ぶように、攻撃者の位置は弾の後ろにする
-			target->ReceiveAttack(config.damage, trans.pos - moveDir_ * 100.0f);
-		}
-	}
+	// ダメージは、当たられた側(Jazz::OnCollision)が ConsumeHit で受け取って処理する
 
 	if (onHit) { onHit(result.point, result.normal); }
 

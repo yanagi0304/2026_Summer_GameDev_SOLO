@@ -30,9 +30,6 @@ public:
 	// Ž€–S”»’è
 	const bool IsDead(void)const { return trionCurrent <= 0.0f; }
 
-	// Ž€‚ñ‚¾Û‚Ìˆ—
-	void OnDead(void);
-
 
 
 #pragma endregion

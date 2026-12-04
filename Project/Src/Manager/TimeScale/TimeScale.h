@@ -65,7 +65,7 @@ public:
 	/// ヒットストップ
 	/// </summary>
 	/// <param name="time">ヒットストップさせる時間</param>
-	void HitStop(unsigned short time = 20) { TemporaryScale(0.0f, time); }
+	void HitStop(unsigned short time = 20) { if (!temporaryOrderStack.empty()) { return; } TemporaryScale(0.0f, time); }
 
 #pragma endregion
 	
