@@ -113,6 +113,10 @@
     <ClCompile Include="Src\Object\Common\Effect\SenkuSlash\SenkuSlash.cpp" />
     <ClCompile Include="Src\Object\Common\Shader\SenkuSlashShader.cpp" />
     <ClCompile Include="Src\Object\Common\Effect\PolyDecompose\PolyDecompose.cpp" />
+    <ClCompile Include="Src\Object\Jazz\State\PlayerSenkuState.cpp" />
+    <ClCompile Include="Src\Object\Weapon\Shield\AutoShield.cpp" />
+    <ClCompile Include="Src\Object\Weapon\Senku\Senku.cpp" />
+    <ClCompile Include="Src\Object\Common\CharacterBase\Trion.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Src\Application\resource.h" />
@@ -258,6 +262,11 @@
     <ClInclude Include="Src\Object\Common\Effect\SenkuSlash\SenkuSlash.h" />
     <ClInclude Include="Src\Object\Common\Shader\SenkuSlashShader.h" />
     <ClInclude Include="Src\Object\Common\Effect\PolyDecompose\PolyDecompose.h" />
+    <ClInclude Include="Src\Object\Jazz\State\PlayerSenkuState.h" />
+    <ClInclude Include="Src\Object\Weapon\Shield\AutoShield.h" />
+    <ClInclude Include="Src\Object\Weapon\Senku\Senku.h" />
+    <ClInclude Include="Src\Object\Common\CharacterBase\Trion.h" />
+    <ClInclude Include="resource1.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Src\Shader\Common\Pixel\ModelFog.hlsli" />
@@ -344,5 +353,13 @@
     <FxCompile Include="Src\Shader\PolyDecompose\PolyDecomposeVS.hlsl" />
     <FxCompile Include="Src\Shader\PolyDecompose\PolyDecomposeGS.hlsl" />
     <FxCompile Include="Src\Shader\PolyDecompose\PolyDecomposePS.hlsl" />
+    <FxCompile Include="Src\Shader\SenkuSlash\SenkuSlashPS.hlsl" />
+    <FxCompile Include="Src\Shader\SenkuSlash\SenkuSlashVS.hlsl" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="Resource.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="Data\Image\Icon\Icon.ico" />
   </ItemGroup>
 </Project>
