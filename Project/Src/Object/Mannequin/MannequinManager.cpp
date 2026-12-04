@@ -25,22 +25,22 @@ void MannequinManager::Load(void)
 
 	const std::vector<CutMesh> islands = whole.SplitIslands();
 
-	//// マネキン生成
-	//for (int i = 1; ; i++) {
-	//	// その回のパラメーター名
-	//	std::string parameterPos = "Pos" + std::to_string(i);
+	// マネキン生成
+	for (int i = 1; ; i++) {
+		// その回のパラメーター名
+		std::string parameterPos = "Pos" + std::to_string(i);
 
-	//	// そのパラメータが存在するかどうか
-	//	if (!IsParameterExist("Init", parameterPos)) { break; }
+		// そのパラメータが存在するかどうか
+		if (!IsParameterExist("Init", parameterPos)) { break; }
 
-	//	// その回のパラメーター名
-	//	std::string parameterDynamicFlg = "DynamicFlg" + std::to_string(i);
-	//	// そのパラメータが存在するかどうか
-	//	if (!IsParameterExist("Init", parameterDynamicFlg)) { break; }
+		// その回のパラメーター名
+		std::string parameterDynamicFlg = "DynamicFlg" + std::to_string(i);
+		// そのパラメータが存在するかどうか
+		if (!IsParameterExist("Init", parameterDynamicFlg)) { break; }
 
-	//	// 存在するならば、その座標にその敵を生成
-	//	for (const CutMesh& island : islands) {
-	//		AddChildActor(new Mannequin(GetParameterToVector3("Init", parameterPos), GetParameterToBool("Init", parameterDynamicFlg), targetPos, island, trans.model));
-	//	}
-	//}
+		// 存在するならば、その座標にその敵を生成
+		for (const CutMesh& island : islands) {
+			AddChildActor(new Mannequin(GetParameterToVector3("Init", parameterPos), GetParameterToBool("Init", parameterDynamicFlg), targetPos, island, trans.model));
+		}
+	}
 }
