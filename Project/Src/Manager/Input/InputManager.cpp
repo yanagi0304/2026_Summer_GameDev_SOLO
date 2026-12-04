@@ -64,11 +64,11 @@ void InputManager::Init(void)
 
 	//メイントリガー使用
 	SET_MOUSE_BUTTON(KEY_TYPE::PlayerMain, MOUSE_INPUT_RIGHT);
-	SET_C_BUTTON(KEY_TYPE::PlayerMain, XINPUT_BUTTON_B);
+	SET_C_OTHERS(KEY_TYPE::PlayerMain, CONTROLLER_OTHERS::RightTrigger);
 
 	//サブトリガー使用
 	SET_MOUSE_BUTTON(KEY_TYPE::PlayerSub, MOUSE_INPUT_LEFT);
-	SET_C_BUTTON(KEY_TYPE::PlayerSub, XINPUT_BUTTON_X);
+	SET_C_OTHERS(KEY_TYPE::PlayerSub, CONTROLLER_OTHERS::LeftTrigger);
 
 	//メイントリガー切り替え
 	SET_KEYBOARD(KEY_TYPE::PlayerMainSwitch, KEY_INPUT_E);
