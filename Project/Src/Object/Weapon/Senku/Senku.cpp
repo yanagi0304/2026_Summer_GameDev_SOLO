@@ -129,6 +129,10 @@ void Senku::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const Co
 	CutPlane plane;
 	// 突き・停止中は見送る
 	if (!slash.GetPlane(plane)) { return; }
+	// 法線側が残り、反対側が飛ぶ。刃の向きで法線が反転して
+	// 残る側が入れ替わらないよう、上側が飛ぶ向きに揃える
+	const Vector3 ref = Vector3(0.0f, 1.0f, 0.0f) + moveDir.Cross(bladeAxis) * 0.25f;
+	if (plane.normal.Dot(ref) > 0.0f) { plane.normal = plane.normal * -1.0f; }
 	// リクエストをキューに追加する
 	CutRequestQueue::Push(target, plane, cutId);
 
