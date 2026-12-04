@@ -52,7 +52,11 @@ void ParameterLoad::LoadCsvFile(const std::string& filePath, const std::string& 
 
         for (size_t i = 0; i < parameterStringArray.size(); i++) {
             if (i == PARAMETER_NAME_INDEX) { parameterName = parameterStringArray[i]; }
-            else { values.emplace_back(std::stof(parameterStringArray[i])); }
+            else {
+                // Excelから書き出したCSVの行末の空欄(「Scale,2,,」の最後の,,)は読み飛ばす
+                if (parameterStringArray[i].empty()) { continue; }
+                values.emplace_back(std::stof(parameterStringArray[i]));
+            }
         }
 
         // 保存
