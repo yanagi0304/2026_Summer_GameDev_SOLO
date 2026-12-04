@@ -43,7 +43,9 @@ cbuffer SenkuSlashVSParameter : register(b4)
 
     // 残像1枚ごとの時間の間隔(秒)
     float g_ghostSpacing;
-    float3 g_padding;
+    // 敵に当たってからの経過時間(秒)
+    float g_hitAge;
+    float2 g_padding;
 };
 
 // ピクセルシェーダーへ渡す値
@@ -127,6 +129,9 @@ SenkuSlashVSOutput main(VS_INPUT input)
     float fade = saturate((g_life - g_age) / max(g_fadeTime, 0.001f));
     // 出現した瞬間だけ強く光らせる
     float flash = 1.0f + 2.5f * (1.0f - pop01);
+    // 敵に当たった直後だけ強く弾ける(0〜1)
+    float hit = 1.0f - saturate(g_hitAge / 0.35f);
+    hit = hit * hit;
 
     // 斬撃の座標系
     float3 fwd = normalize(g_forward);
@@ -205,11 +210,11 @@ SenkuSlashVSOutput main(VS_INPUT input)
             + up * ((r3 - 0.5f) * 60.0f * scale);
 
         // 外側へ少し流れる
-        worldPos += (right * t + up * (r3 - 0.5f) * 2.0f) * (ph * 50.0f);
+        worldPos += (right * t + up * (r3 - 0.5f) * 2.0f) * (ph * (50.0f + 400.0f * hit));
 
         // 大きさ(だんだん小さく)と明るさ(だんだん暗く)
-        size = lerp(6.0f, 1.0f, ph) * scale * (0.6f + r4);
-        color = float3(1.0f, 0.6f, 0.15f) * ((1.0f - ph) * fade * flash);
+        size = lerp(6.0f, 1.0f, ph) * scale * (0.6f + r4) * (1.0f + 1.2f * hit);
+        color = float3(1.0f, 0.6f, 0.15f) * ((1.0f - ph) * fade * flash * (1.0f + 3.0f * hit));
 
         output.uv = corner;
     }
@@ -219,6 +224,8 @@ SenkuSlashVSOutput main(VS_INPUT input)
         // 発射の直後だけ強く出る分(すぐに消える)
         float burst = 1.0f - saturate(g_age / 0.25f);
         burst = burst * burst;
+        // 当たった瞬間も、発射のときと同じように弾ける
+        burst = max(burst, hit);
 
         if (kind < 2.5f)
         {

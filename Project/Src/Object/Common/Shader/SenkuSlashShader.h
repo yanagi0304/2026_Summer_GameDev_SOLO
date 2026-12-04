@@ -27,6 +27,8 @@ public:
 		float life;
 		// 斬撃の速さ(1秒あたりの移動量。残像の位置に使う)
 		float speed;
+		// 敵に当たってからの経過時間(秒)。当たっていない間は大きな値
+		float hitAge;
 	};
 
 	// state: 斬撃の状態(アクターが持ち、このシェーダーより長く生きること)
@@ -79,7 +81,9 @@ private:
 
 		// 残像1枚ごとの時間の間隔(秒)
 		float ghostSpacing;
-		float padding[3];
+		// 敵に当たってからの経過時間(秒)
+		float hitAge;
+		float padding[2];
 	};
 
 	// 斬撃の状態

@@ -72,6 +72,8 @@ private:
     // 刃が伸びる向き（飛ぶ向きと垂直。見た目・切断面・当たり判定の箱で共通に使う）
     Vector3 bladeAxis = Vector3(1.0f, 0.0f, 0.0f);
 
+    // この一振りで、ヒット演出を出したか(1回だけ出す)
+    bool hitEffectDone = false;
     float lifeLeft = 0.0f;
 
     // 斬撃の見た目（頂点シェーダーで描く。子アクターとして持つ）

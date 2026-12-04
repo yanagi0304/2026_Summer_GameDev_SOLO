@@ -28,6 +28,9 @@ public:
 	// 斬撃の位置を合わせる(飛んでいる間、毎フレーム呼ぶ)
 	void Follow(const Vector3& pos);
 
+	// 敵に当たった演出(火花と光が弾ける)を出す
+	void Hit(void) { state.hitAge = 0.0f; }
+
 	// 斬撃をすぐ消す
 	void Stop(void);
 

@@ -67,6 +67,7 @@ void SenkuSlashShader::Apply(void)
 		param.thick = 24.0f;
 
 		param.speed = state->speed;
+		param.hitAge = state->hitAge;
 
 		// 出現して大きくなるまでの時間(秒)
 		param.popTime = 4.0f / 60.0f;

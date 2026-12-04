@@ -32,6 +32,9 @@ CameraBase::CameraBase(const Vector3& pos, const Vector3& angle, float fov) :
 
 void CameraBase::Update(void)
 {
+	// 揺れの残り時間を減らす
+	if (shakeFrames > 0) { shakeFrames--; }
+
 	// カメライベントがあればそれを更新する
 	if (cameraEvent) {
 
@@ -55,9 +58,21 @@ void CameraBase::Apply(void)
 	// 視野角を設定する(ClearDrawScreenでリセットされる)
 	SetupCamera_Perspective(fov);
 
+	// 揺れ(だんだん小さくなる)。カメラの右・上方向へずらす
+	Vector3 shakeOffset;
+	if (shakeFrames > 0)
+	{
+		const float rate = static_cast<float>(shakeFrames) / static_cast<float>(shakeTotal);
+		const float a = static_cast<float>(GetRand(2000) - 1000) / 1000.0f;
+		const float b = static_cast<float>(GetRand(2000) - 1000) / 1000.0f;
+		const Vector3 camRight = rotation.Rotate(Vector3(1.0f, 0.0f, 0.0f));
+		const Vector3 camUp = rotation.Rotate(Vector3(0.0f, 1.0f, 0.0f));
+		shakeOffset = (camRight * a + camUp * b) * (shakePower * rate);
+	}
+
 	// カメラ情報の適用
 	const MATRIX viewMatrix = MMult(
-		MGetTranslate((-pos).ToVECTOR()),
+		MGetTranslate((-(pos + shakeOffset)).ToVECTOR()),
 		rotation.Inversed().ToMatrix()
 	);
 	SetCameraViewMatrix(viewMatrix);

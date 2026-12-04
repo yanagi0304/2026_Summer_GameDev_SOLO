@@ -82,6 +82,9 @@ public:
 	// 視野角
 	void SetFov(float fov) { this->fov = fov; }
 
+	// 画面を揺らす(power: 揺れの大きさ / frames: 揺れる時間)
+	void Shake(float power, int frames) { shakePower = power; shakeFrames = frames; shakeTotal = frames > 0 ? frames : 1; }
+
 	// 時間倍率を適用するか
 	void SetUseTimeScale(bool flg) { useTimeScale = flg; }
 
@@ -158,6 +161,11 @@ private:
 
 	// カメラ移動における補間数値
 	static float smoothCameraMoveRate;
+
+	// 画面の揺れ(大きさ・残りフレーム・全体のフレーム)
+	float shakePower = 0.0f;
+	int shakeFrames = 0;
+	int shakeTotal = 1;
 
 	// 時間倍率を適用するかどうか
 	bool useTimeScale;

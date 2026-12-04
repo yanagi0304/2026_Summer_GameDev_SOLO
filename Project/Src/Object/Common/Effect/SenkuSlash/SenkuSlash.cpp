@@ -13,6 +13,7 @@ SenkuSlash::SenkuSlash() :
 {
 	state.forward = Vector3(0.0f, 0.0f, 1.0f);
 	state.right = Vector3(1.0f, 0.0f, 0.0f);
+	state.hitAge = 99.0f;
 }
 
 void SenkuSlash::Load(void)
@@ -190,6 +191,7 @@ void SenkuSlash::Emit(const Vector3& pos, const Vector3& dir, const Vector3& bla
 	state.age = 0.0f;
 	state.life = lifeSec;
 	state.speed = 0.0f;
+	state.hitAge = 99.0f;
 
 	SetIsDraw(true);
 
@@ -221,6 +223,9 @@ void SenkuSlash::SubUpdate(void)
 
 	// 経過時間を進める(シェーダーはこの値を読み取る)
 	state.age += (1.0f / 60.0f) * TimeScale::Get();
+
+	// 当たった演出の時間は、ヒットストップ中も進める(止まった間に弾けて見せるため)
+	state.hitAge += 1.0f / 60.0f;
 
 	// 寿命が尽きたら描画を止める
 	if (state.age >= state.life) { SetIsDraw(false); }

@@ -5,6 +5,7 @@
 #include "../../Common/Collider/BoxCollider.h"
 #include "../../Common/PhysicsBody/PhysicsBody.h"
 #include "../../../Manager/TimeScale/TimeScale.h"
+#include "../../../Manager/Camera/CurrentCamera.h"
 #include "../../Common/Effect/SenkuSlash/SenkuSlash.h"
 #include "../../Mannequin/Mannequin.h"
 #include "../../Common/MeshSlicer/CutRequestQueue.h"
@@ -101,6 +102,8 @@ void Senku::Fire(const Quaternion& camRot, float screenAngle)
 	state = STATE::Flying;
 	lifeLeft = LIFE_FRAMES;
 
+	hitEffectDone = false;
+
 	// 一振りごとに切断の状態を作り直す
 	slash.Reset();
 	cutId = CutRequestQueue::IssueCutId();
@@ -136,6 +139,14 @@ void Senku::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const Co
 	// リクエストをキューに追加する
 	CutRequestQueue::Push(target, plane, cutId);
 
+	// ヒット演出
+	if (!hitEffectDone)
+	{
+		hitEffectDone = true;
+		TimeScale::GetIns().HitStop(4);
+		CurrentCamera::Get().Shake(18.0f, 10);
+		if (slashEffect != nullptr) { slashEffect->Hit(); }
+	}
 }
 
 void Senku::UpdateBlade(void)
