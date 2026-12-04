@@ -35,6 +35,9 @@ struct ShooterConfig
 	// 当てた相手(キャラ)に与えるトリオンダメージ。0なら与えない(当たった側で処理する)
 	float damage;
 
+	// 撃つ1回ごとのトリオン消費量の、パラメーター名(parameterPath の Init から読む)
+	std::string trionCostKey;
+
 	// 一定の速さ(1フレームの移動量)。0なら加速しながら飛ぶ
 	float speed;
 

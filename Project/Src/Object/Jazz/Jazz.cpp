@@ -219,6 +219,10 @@ void Jazz::Load(void)
 	// Jazzクラスの下位クラスとして登録する
 	AddChildActor(subSlot.set.at(TriggerType::SENKU));
 
+	// 武器を持つ手: メインスロットは右手、サブスロットは左手
+	for (auto& w : mainSlot.set) { w.second->SetHand(WeaponBase::HAND::Right); }
+	for (auto& w : subSlot.set) { w.second->SetHand(WeaponBase::HAND::Left); }
+
 	for (auto& w : subSlot.set) { trigger->AddSub(w.first); }
 
 #pragma endregion
@@ -360,6 +364,11 @@ void Jazz::Load(void)
 #pragma endregion
 }
 
+void Jazz::OnDeath(void)
+{
+	SceneManager::GetIns().ChangeSceneFade(SCENE_ID::GameOver);
+}
+
 void Jazz::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const CollisionResult& result)
 {
 	// 自分(本体)が受ける攻撃だけを見る
@@ -368,11 +377,6 @@ void Jazz::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const Col
 	// 敵の近接攻撃
 	if (other.GetTag() == COLLIDER_TAG::EnemyAttack)
 	{
-void Jazz::OnDeath(void)
-{
-	SceneManager::GetIns().ChangeSceneFade(SCENE_ID::GameOver);
-}
-
 		CharacterBase* attacker = dynamic_cast<CharacterBase*>(other.GetActor());
 		float damage = 0.0f;
 		if (attacker != nullptr && attacker->ConsumeAttackHit(damage))
@@ -382,10 +386,6 @@ void Jazz::OnDeath(void)
 			CurrentCamera::Get().Shake(20.0f, 10);
 		}
 	}
-}
-
-void Jazz::SubInit(void)
-{
 
 	// 敵の弾(進む向きへ吹き飛ぶように、攻撃者の位置は弾の後ろにする)
 	if (other.GetTag() == COLLIDER_TAG::EnemyAsteroid)
@@ -401,6 +401,10 @@ void Jazz::SubInit(void)
 		}
 	}
 
+}
+
+void Jazz::SubInit(void)
+{
 	trans.pos = Vector3(0.0f, 0.0f, 0.0f);
 	trans.scale = GetParameterToVector3("Init", "Scale");
 	// サブ武器は、UIの先頭に表示しているハウンドを装備して始める

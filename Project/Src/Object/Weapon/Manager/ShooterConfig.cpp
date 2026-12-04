@@ -7,6 +7,7 @@ ShooterConfig::ShooterConfig(void) :
 	getTargetPos(nullptr),
 	bulletTag(COLLIDER_TAG::Asteroid),
 	hitTags{ COLLIDER_TAG::Stage, COLLIDER_TAG::Shield, COLLIDER_TAG::Mannequin, COLLIDER_TAG::Enemy },
+	trionCostKey("TrionCost"),
 	damage(0.0f),
 	speed(0.0f),
 	lifeFrames(0.0f),
@@ -53,6 +54,9 @@ ShooterConfig ShooterConfig::MakeHound(
 
 	// 専用のパラメーター・モデルができるまでは、アステロイドと同じものを使う
 	config.parameterPath = "Data/Parameter/Weapon/Asteroid/";
+
+	// トリオン消費はアステロイドと分ける(専用のフォルダができるまでは、同じ Init の別の行)
+	config.trionCostKey = "HoundTrionCost";
 
 	// サブ武器用のボタンがまだ無いので、いまはメインと同じボタンにしておく
 	config.advanceKey = KEY_TYPE::PlayerSub;

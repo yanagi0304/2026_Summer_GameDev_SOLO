@@ -104,6 +104,9 @@ void Senku::Fire(const Quaternion& camRot, float screenAngle)
 
 	hitEffectDone = false;
 
+	// ƒgƒŠƒIƒ“Á”ï
+	decreaseTrion(5.0f);
+
 	// ˆêU‚è‚²‚Æ‚ÉØ’f‚Ìó‘Ô‚ğì‚è’¼‚·
 	slash.Reset();
 	cutId = CutRequestQueue::IssueCutId();

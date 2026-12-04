@@ -15,6 +15,7 @@
 #include "../../Common/Effect/PolyDecompose/PolyDecompose.h"
 
 #include "../../../Manager/TimeScale/TimeScale.h"
+#include "../../../Manager/Camera/CurrentCamera.h"
 
 Kogetsu::Kogetsu()
 	:
@@ -22,7 +23,6 @@ Kogetsu::Kogetsu()
 	isSheathed(false),
 	baseModel(-1)
 {
-	decreaseTrion(10.0f);
 }
 
 Kogetsu::Kogetsu(const Transform& ownerTrans, int baseModel, const DecreaseTrionFunc& decreaseTrion)
@@ -37,6 +37,9 @@ Kogetsu::Kogetsu(const Transform& ownerTrans, int baseModel, const DecreaseTrion
 
 void Kogetsu::Load(void)
 {
+	// ブレード生成のトリオン消費量(パラメーターは Init の後に解放されるので、ここで読んでおく)
+	trionCost = GetTrionCostParameter("TrionCost", DEFAULT_TRION_COST);
+
 	// 複製元があれば複製する(ファイルからの読み込みは重い)
 	if (baseModel >= 0) { ModelDuplicate(baseModel); }
 	else { trans.LoadModel("Weapon/Kogetsu"); }
@@ -59,7 +62,6 @@ void Kogetsu::Load(void)
 	CreateShader(new RimLightShader(SHADER_VERTEX_TYPE::Frame1));
 
 	SetIsDraw(false);
-
 
 }
 
@@ -141,6 +143,13 @@ void Kogetsu::SubUpdate(void)
 {
 	// 生成演出を進める。終わったら通常の描画に切り替える
 	if (spawnEffect != nullptr)
+	// 出撃中、最初に手に持ったときだけトリオンを消費する(ブレードの生成)
+	// (SubUpdate は装備中だけ呼ばれるので、装備していない間は消費しない)
+	if (!isSheathed && !trionUsed)
+	{
+		trionUsed = true;
+		UseTrion(trionCost);
+	}
 	{
 		spawnFrame += TimeScale::Get();
 		if (spawnFrame >= spawnParams.frames)
@@ -162,7 +171,7 @@ void Kogetsu::SubUpdate(void)
 bool Kogetsu::FollowBone(void)
 {
 	// 追従するボーン(Frame:フレーム=モデルのボーン)を探す
-	const char* boneName = isSheathed ? WAIST_BONE_NAME : HAND_BONE_NAME;
+	const char* boneName = isSheathed ? WAIST_BONE_NAME : GetHandBoneName();
 	const int frameIndex = MV1SearchFrame(ownerTrans.model, boneName);
 	if (frameIndex == -1) { return false; }
 

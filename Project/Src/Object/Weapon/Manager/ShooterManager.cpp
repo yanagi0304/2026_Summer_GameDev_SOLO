@@ -10,6 +10,8 @@
 #include "State/ShooterIdleState.h"
 #include "State/ShooterCubeState.h"
 #include "State/ShooterSplitState.h"
+
+#include "../../Common/DataLoad/ParameterLoad.h"
 #include "State/ShooterFireState.h"
 
 #include "../../Common/Effect/SmokeBurst/SmokeBurst.h"
@@ -42,6 +44,13 @@ ShooterManager::ShooterManager(
 
 void ShooterManager::Load(void)
 {
+	// 撃つ1回ごとのトリオン消費量
+	{
+		const ParameterLoad parameter(config_.parameterPath);
+		fireTrionCost = parameter.IsParameterExist("Init", config_.trionCostKey)
+			? parameter.GetParameter("Init", config_.trionCostKey)
+			: DEFAULT_FIRE_TRION_COST;
+	}
 	if (useSource_)
 	{
 		// 借りた弾を群れにまとめる(弾の生成・当たり判定の登録・煙は、貸した側で済んでいる)
@@ -232,20 +241,11 @@ void ShooterManager::ChangeState(SHOOTER_STATE next)
 
 	currentState_ = next;
 
+	// 撃った瞬間に、1回分のトリオンを消費する
+	if (currentState_ == SHOOTER_STATE::Fire) { UseTrion(fireTrionCost); }
+
 	// 次の状態の初期化処理
 	states_.at(currentState_)->Enter();
-}
-
-Vector3 ShooterManager::GetHandPos(void) const
-{
-	MV1SetMatrix(ownerTrans.model, ownerTrans.GetWorldMatrix());
-
-	const int frameIndex = MV1SearchFrame(ownerTrans.model, "mixamorig:RightHandIndex2");
-
-	// ボーンが見つからないときは、持ち主の座標から手の位置あたりを代用する
-	if (frameIndex < 0) { return ownerTrans.pos + ownerTrans.rotation.Rotate(Vector3(80.0f, 160.0f, 0.0f)); }
-
-	return Vector3(MV1GetFramePosition(ownerTrans.model, frameIndex));
 }
 
 // アステロイド群の中心位置を取得する
@@ -253,7 +253,7 @@ Vector3 ShooterManager::GetCenterPos(void) const
 {
 	const Vector3 right = ownerTrans.VTrans(Vector3(1.0f, 0.0f, 0.0f));
 
-	return GetHandPos() + right * CENTER_OFFSET_RIGHT + Vector3(0.0f, CENTER_OFFSET_UP, 0.0f);
+	return GetMuzzlePos() + right * (CENTER_OFFSET_RIGHT * HandSide()) + Vector3(0.0f, CENTER_OFFSET_UP, 0.0f);
 }
 
 void ShooterManager::SetAiming(bool aim) const

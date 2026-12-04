@@ -45,6 +45,11 @@ public:
 	}
 
 	//当たり判定のオンオフ
+	// 武器を持つ手(メインスロットは右、サブスロットは左。Jazz が登録時に決める)
+	enum class HAND { Right, Left };
+	void SetHand(HAND h) { hand = h; }
+	HAND GetHand(void) const { return hand; }
+
 	virtual void On(void) {};
 	virtual void Off(void) {};
 
@@ -60,6 +65,9 @@ private:
 
 	// 武器がアクティブかどうかのフラグ（true = アクティブ、false = 非アクティブ）
 	bool isActive;
+
+	// 武器を持つ手
+	HAND hand = HAND::Right;
 
 protected:
 
@@ -134,6 +142,30 @@ protected:
 	void SetHavePos(const Vector3& pos) { trans.pos = pos; }
 
 #pragma endregion
+
+	// 持ち主の、武器を持つ手のボーン名(手首)
+	const char* GetHandBoneName(void) const;
+
+	// 持ち主の手の位置(手首)。弾などを出す位置の基準にする
+	Vector3 GetHandPos(void) const;
+
+	// 持ち主の指先の位置。弾を撃つときの出口に使う
+	Vector3 GetMuzzlePos(void) const;
+
+	// 手の左右で向きが変わるオフセット用の符号(右手 +1 / 左手 -1)
+	float HandSide(void) const { return hand == HAND::Left ? -1.0f : 1.0f; }
+
+	// 持ち主のモデルから、指定のボーンの位置を取る。見つからなければ false
+	bool GetOwnerBonePos(const char* boneName, Vector3& out) const;
+
+	// トリオンを消費する(持ち主が消費しない武器(敵の弾など)では何もしない)
+	void UseTrion(float cost) const { if (decreaseTrion && cost > 0.0f) { decreaseTrion(cost); } }
+
+	// この武器のトリオン消費量(パラメーター Init の key)。無ければ fallback を使う
+	// パラメーターは Init の最後に解放されるので、Load(または Init より前)で読んで覚えておくこと
+	float GetTrionCostParameter(const std::string& key, float fallback) const {
+		return IsParameterExist("Init", key) ? GetParameter("Init", key) : fallback;
+	}
 
 	const Transform& ownerTrans;
 

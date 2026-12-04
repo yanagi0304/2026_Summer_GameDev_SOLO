@@ -78,3 +78,38 @@ float WeaponBase::GetAnimeStep(void)const { return anime->GetAnimeStep(); }
 void WeaponBase::SetAnimeStep(float step) { anime->SetAnimeStep(step); }
 
 #pragma endregion
+
+const char* WeaponBase::GetHandBoneName(void) const
+{
+	return hand == HAND::Left ? "mixamorig:LeftHand" : "mixamorig:RightHand";
+}
+
+bool WeaponBase::GetOwnerBonePos(const char* boneName, Vector3& out) const
+{
+	// 持ち主の最新の姿勢でボーンの位置を取る
+	MV1SetMatrix(ownerTrans.model, ownerTrans.GetWorldMatrix());
+
+	const int frameIndex = MV1SearchFrame(ownerTrans.model, boneName);
+	if (frameIndex < 0) { return false; }
+
+	out = Vector3(MV1GetFramePosition(ownerTrans.model, frameIndex));
+	return true;
+}
+
+Vector3 WeaponBase::GetHandPos(void) const
+{
+	Vector3 pos;
+	if (GetOwnerBonePos(GetHandBoneName(), pos)) { return pos; }
+
+	// ボーンが見つからないときは、持ち主の座標から手の位置あたりを代用する
+	return ownerTrans.pos + ownerTrans.rotation.Rotate(Vector3(80.0f * HandSide(), 160.0f, 0.0f));
+}
+
+Vector3 WeaponBase::GetMuzzlePos(void) const
+{
+	Vector3 pos;
+	const char* fingerBone = hand == HAND::Left ? "mixamorig:LeftHandIndex2" : "mixamorig:RightHandIndex2";
+	if (GetOwnerBonePos(fingerBone, pos)) { return pos; }
+
+	return GetHandPos();
+}
