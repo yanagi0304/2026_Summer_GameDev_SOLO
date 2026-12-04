@@ -54,7 +54,7 @@ void InputManager::Init(void)
 
 	// ジャンプ
 	SET_KEYBOARD(KEY_TYPE::PlayerJump, KEY_INPUT_SPACE);
-	SET_C_BUTTON(KEY_TYPE::PlayerJump, XINPUT_BUTTON_A);
+	SET_C_BUTTON(KEY_TYPE::PlayerJump, XINPUT_BUTTON_B);
 
 	// ダッシュ
 	SET_KEYBOARD(KEY_TYPE::PlayerDash, KEY_INPUT_LSHIFT);
@@ -132,6 +132,8 @@ void InputManager::Init(void)
 
 	//ズーム
 	SET_KEYBOARD(KEY_TYPE::CameraZoomIn, KEY_INPUT_R);
+	SET_C_BUTTON(KEY_TYPE::CameraZoomIn, XINPUT_BUTTON_X);
+
 
 
 #pragma endregion

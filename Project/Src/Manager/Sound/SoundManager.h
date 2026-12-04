@@ -166,7 +166,7 @@ private:
 			scene(scene),
 			type(type),
 			volume(std::stof(volume)),
-			loop((loop == "TRUE") ? true : false),
+			loop((loop == "True") ? true : false),
 			maxDupli((unsigned char)std::stoi(maxDupli))
 		{
 		}
