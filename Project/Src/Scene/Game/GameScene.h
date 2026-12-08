@@ -42,13 +42,8 @@ private:
 
 	void CreateCamera(void)override;
 
-	int CountMannequins(void) const;
-
 	//操縦オブジェ
 	ActorBase* operatorObject;
-
-	//マネキン
-	ActorBase* mannequinManager;
 
 	//debug
 	CutMesh front;

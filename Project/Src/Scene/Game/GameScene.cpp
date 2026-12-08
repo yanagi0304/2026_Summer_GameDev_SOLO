@@ -24,7 +24,7 @@
 #include "../../Object/Common/DebugObject/MeshDebugObject.h"
 
 #include "../../Object/Jazz/Jazz.h"
-#include "../../Object/Mannequin/MannequinManager.h"
+#include "../../Object/Stage/Building/Building.h"
 #include "../../Object/Stage/StageTutrial/StageTutrial.h"
 #include "../../Object/Enemy/Enemy.h"
 #include "../../Manager/Collision/CurrentCollisionManager.h"
@@ -58,8 +58,6 @@ void GameScene::SubPostLoad(void)
 	Jazz* jazz = new Jazz();
 	operatorObject = jazz;
 	AddActor(operatorObject);
-	mannequinManager = new MannequinManager(operatorObject->GetTrans().pos);
-	AddActor(mannequinManager);
 	AddActor(new StageTutrial);
 
 	// 敵の出現・ウェーブ管理(シーンのActor追加・削除を関数で渡す)
@@ -245,28 +243,6 @@ void GameScene::CreateCamera(void)
 	camera = new ShoulderCamera(&ActorSerch<Jazz>(actors)->GetTrans().pos);
 }
 
-int GameScene::CountMannequins(void) const
-{
-	int count = 0;
-
-	for (ActorBase* a : actors) {
-
-		const MannequinManager* m = dynamic_cast<const MannequinManager*>(a);
-		if (m == nullptr) { continue; }
-		for (auto* b : m->GetChildActors()) {
-
-			const Mannequin* c = dynamic_cast<const Mannequin*>(b);
-
-			// 縮み始めた・消えたものは「もういない」扱いにする
-			if (c->IsVanished()) { continue; }
-
-			count++;
-		}
-		
-	}
-
-	return count;
-}
 // ---- 経路探索デバッグ ----
 
 void GameScene::NavDebugInit(void)
@@ -313,6 +289,27 @@ void GameScene::NavDebugInit(void)
 			Vector3(ref.Vertexs[polygon.VIndex[0]].Position),
 			Vector3(ref.Vertexs[polygon.VIndex[1]].Position),
 			Vector3(ref.Vertexs[polygon.VIndex[2]].Position));
+	}
+
+	// ビル(ステージの子アクター)も障害物として登録する
+	for (const ActorBase* child : stage->GetChildActors())
+	{
+		const Building* building = dynamic_cast<const Building*>(child);
+		if (building == nullptr) { continue; }
+
+		const CutMesh& mesh = building->GetMesh();
+		const MATRIX mat = building->GetTrans().GetWorldMatrix();
+		const auto toWorld = [&](unsigned int index) {
+			return Vector3(VTransform(mesh.vertices[index].pos.ToVECTOR(), mat));
+		};
+
+		for (const CutSubMesh& sub : mesh.subMeshes)
+		{
+			for (size_t i = 0; i + 2 < sub.indices.size(); i += 3)
+			{
+				navGrid.AddObstacleTriangle(toWorld(sub.indices[i]), toWorld(sub.indices[i + 1]), toWorld(sub.indices[i + 2]));
+			}
+		}
 	}
 
 	// メッシュに無い障害物を手で足したい時は、CSVにボックスを書く(無ければ何もしない)

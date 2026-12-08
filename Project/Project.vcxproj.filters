@@ -75,6 +75,7 @@
     <ClCompile Include="Src\Manager\Collision\CurrentCollisionManager.cpp" />
     <ClCompile Include="Src\Object\Mannequin\Mannequin.cpp" />
     <ClCompile Include="Src\Object\Stage\StageTutrial\StageTutrial.cpp" />
+    <ClCompile Include="Src\Object\Stage\Building\Building.cpp" />
     <ClCompile Include="Src\Object\Common\MeshSlicer\CutMesh.cpp" />
     <ClCompile Include="Src\Object\Common\MeshSlicer\MeshCutter.cpp" />
     <ClCompile Include="Src\Object\Common\CuttableActor\CuttableActor.cpp" />
@@ -221,6 +222,7 @@
     <ClInclude Include="Src\Manager\Collision\CurrentCollisionManager.h" />
     <ClInclude Include="Src\Object\Mannequin\Mannequin.h" />
     <ClInclude Include="Src\Object\Stage\StageTutrial\StageTutrial.h" />
+    <ClInclude Include="Src\Object\Stage\Building\Building.h" />
     <ClInclude Include="Src\Object\Common\MeshSlicer\CutMesh.h" />
     <ClInclude Include="Src\Object\Common\MeshSlicer\MeshCutter.h" />
     <ClInclude Include="Src\Object\Common\CuttableActor\CuttableActor.h" />
