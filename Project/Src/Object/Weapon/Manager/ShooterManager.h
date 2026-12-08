@@ -120,7 +120,7 @@ private:
 	float fireTrionCost = 0.0f;
 
 	// パラメーターに消費量が無いときの値
-	static constexpr float DEFAULT_FIRE_TRION_COST = 3.0f;
+	static constexpr float DEFAULT_FIRE_TRION_COST = 1.5f;
 
 
 	// アステロイド群の中心位置を取得する
