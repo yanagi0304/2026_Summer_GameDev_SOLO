@@ -276,6 +276,7 @@ $(ProjectDir)Lib\Enet;</AdditionalLibraryDirectories>
     <ClInclude Include="Src\Object\CameraCollOperator\CameraLineCollOperator.h" />
     <ClInclude Include="Src\Object\CameraCollOperator\CameraPointCollOperator.h" />
     <ClInclude Include="Src\Object\Common\Effect\SmokeBurst\SmokeBurst.h" />
+    <ClInclude Include="Src\Object\Common\Effect\SphereMesh.h" />
     <ClInclude Include="Src\Object\Common\Effect\SenkuSlash\SenkuSlash.h" />
     <ClInclude Include="Src\Object\Common\Shader\SenkuSlashShader.h" />
     <ClInclude Include="Src\Object\Common\Effect\PolyDecompose\PolyDecompose.h" />

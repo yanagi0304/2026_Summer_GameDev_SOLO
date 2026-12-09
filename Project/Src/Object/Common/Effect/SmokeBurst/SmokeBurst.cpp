@@ -2,15 +2,20 @@
 
 #include <cmath>
 #include <random>
+#include <vector>
+
+#include "../SphereMesh.h"
 
 #include "../../Shader/SmokeBurstShader.h"
 
 #include "../../../../Manager/TimeScale/TimeScale.h"
 
+int SmokeBurst::vertexBuffer = -1;
+int SmokeBurst::indexBuffer = -1;
+int SmokeBurst::sharedRefCount = 0;
+
 SmokeBurst::SmokeBurst() :
 	ActorBase(),
-	vertices{},
-	indices{},
 	elapsed(0.0f),
 	emitCount(0)
 {
@@ -18,26 +23,34 @@ SmokeBurst::SmokeBurst() :
 
 void SmokeBurst::Load(void)
 {
-	// 粒の頂点データを作る
-	CreateVertices();
+	if (sharedRefCount++ == 0)
+	{
+		// シーンの読み込みは非同期で、そのままだと中身ができる前に使われるので、ここだけ同期で作る
+		const int prevAsync = GetUseASyncLoadFlag();
+		SetUseASyncLoadFlag(FALSE);
+		CreateMesh();
+		SetUseASyncLoadFlag(prevAsync);
+	}
 
 	// 発生するまでは描画しない
 	SetIsDraw(false);
 }
 
-void SmokeBurst::CreateVertices(void)
+void SmokeBurst::CreateMesh(void)
 {
+	std::vector<Vector3> points;
+	std::vector<int> triangles;
+	CreateSphereMesh(SPHERE_SUBDIVIDE, points, triangles);
+
 	// 毎回同じ並びになるよう、乱数の種は固定する
 	std::mt19937 engine(20260117u);
 	std::uniform_real_distribution<float> rand01(0.0f, 1.0f);
 
-	// 板ポリの4つの角(-1〜1)
-	static const float CORNER[VERTEX_PER_PUFF][2] = {
-		{ -1.0f, -1.0f },
-		{  1.0f, -1.0f },
-		{  1.0f,  1.0f },
-		{ -1.0f,  1.0f },
-	};
+	// 全部の球を1つにまとめて、1回の描画で出す
+	std::vector<VERTEX3DSHADER> vertices;
+	std::vector<unsigned short> indices;
+	vertices.reserve(points.size() * PUFF_NUM);
+	indices.reserve(triangles.size() * PUFF_NUM);
 
 	// 中心に残る濃い粒の数
 	const int coreNum = 4;
@@ -62,12 +75,14 @@ void SmokeBurst::CreateVertices(void)
 		const float lifeRate = 0.7f + 0.3f * rand01(engine);
 		const int brightness = 215 + static_cast<int>(40.0f * rand01(engine));
 
-		for (int corner = 0; corner < VERTEX_PER_PUFF; ++corner) {
+		const unsigned short base = static_cast<unsigned short>(vertices.size());
 
-			VERTEX3DSHADER& vertex = vertices[puff * VERTEX_PER_PUFF + corner];
+		for (const Vector3& point : points) {
 
-			// 位置はシェーダー側で計算するので使わない
-			vertex.pos = VGet(0.0f, 0.0f, 0.0f);
+			VERTEX3DSHADER vertex{};
+
+			// 球の中心から見た頂点の向き(位置はシェーダー側で計算する)
+			vertex.pos = point.ToVECTOR();
 
 			// 飛ぶ向き
 			vertex.norm = dir;
@@ -80,24 +95,26 @@ void SmokeBurst::CreateVertices(void)
 			vertex.dif = GetColorU8(brightness, brightness, brightness, 255);
 			vertex.spc = GetColorU8(0, 0, 0, 0);
 
-			// 板ポリの角
-			vertex.u = CORNER[corner][0];
-			vertex.v = CORNER[corner][1];
-			vertex.su = 0.0f;
-			vertex.sv = 0.0f;
+			vertices.push_back(vertex);
 		}
 
-		// 板ポリ1枚分のインデックス
-		const unsigned short base = static_cast<unsigned short>(puff * VERTEX_PER_PUFF);
-		const int index = puff * 6;
+		for (int index : triangles) { indices.push_back(static_cast<unsigned short>(base + index)); }
+	}
 
-		indices[index + 0] = base + 0;
-		indices[index + 1] = base + 1;
-		indices[index + 2] = base + 2;
+	vertexBuffer = CreateVertexBuffer(static_cast<int>(vertices.size()), DX_VERTEX_TYPE_SHADER_3D);
+	SetVertexBufferData(0, vertices.data(), static_cast<int>(vertices.size()), vertexBuffer);
+	indexBuffer = CreateIndexBuffer(static_cast<int>(indices.size()), DX_INDEX_TYPE_16BIT);
+	SetIndexBufferData(0, indices.data(), static_cast<int>(indices.size()), indexBuffer);
+}
 
-		indices[index + 3] = base + 0;
-		indices[index + 4] = base + 2;
-		indices[index + 5] = base + 3;
+void SmokeBurst::SubRelease(void)
+{
+	if (--sharedRefCount == 0)
+	{
+		DeleteVertexBuffer(vertexBuffer);
+		DeleteIndexBuffer(indexBuffer);
+		vertexBuffer = -1;
+		indexBuffer = -1;
 	}
 }
 
@@ -134,26 +151,18 @@ void SmokeBurst::SubDraw(void)
 	int blendParam = 0;
 	GetDrawBlendMode(&blendMode, &blendParam);
 
-	// 描画設定(深度は見るが書き込まない。両面描画。通常のアルファ合成)
+	// 描画設定(立体として前後が正しく重なるように、不透明で深度も書く)
 	SetUseLighting(false);
 	SetUseZBuffer3D(true);
-	SetWriteZBuffer3D(false);
-	SetZBufferCmpType(DX_CMP_LESSEQUAL);
+	SetWriteZBuffer3D(true);
 	SetUseBackCulling(false);
-	SetDrawBlendMode(DX_BLENDMODE_ALPHA, 255);
+	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 
 	// 頂点シェーダーとピクセルシェーダーはActorBase::Drawが適用済み
-	DrawPolygonIndexed3DToShader(
-		vertices.data(),
-		VERTEX_NUM,
-		indices.data(),
-		POLYGON_NUM
-	);
+	DrawPolygonIndexed3DToShader_UseVertexBuffer(vertexBuffer, indexBuffer);
 
 	// 設定を元に戻す
 	SetDrawBlendMode(blendMode, blendParam);
 	SetUseBackCulling(true);
-	SetZBufferCmpType(DX_CMP_LESS);
-	SetWriteZBuffer3D(true);
 	SetUseLighting(true);
 }

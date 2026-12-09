@@ -1,5 +1,5 @@
 // 盾への被弾などで出す「煙がぶわっと弾ける」演出の頂点シェーダー
-// 粒(板ポリ)の位置・大きさ・向き・透明度の計算をすべてここで行う
+// 粒(球のポリゴン)の位置・大きさ・でこぼこの計算をすべてここで行う
 // CPU側は「発生した位置」と「経過時間」を定数バッファで渡すだけ
 #include "../Common/Vertex/VertexInputType.hlsli"
 
@@ -7,6 +7,7 @@
 #define VERTEX_INPUT DX_VERTEX3DSHADER
 
 #include "../Common/Vertex/VertexShader3DHeader.hlsli"
+#include "../Common/SmokeLump.hlsli"
 
 // 1回の発生ごとに変わるパラメータ(b4)
 cbuffer SmokeBurstVSParameter : register(b4)
@@ -42,10 +43,12 @@ struct SmokeBurstVSOutput
 {
     // 画面上の位置
     float4 svPos : SV_POSITION;
-    // 板ポリ内の位置(-1〜1)
-    float2 uv : TEXCOORD0;
-    // x:年齢(0〜1) y:透明度 z:粒ごとの乱数 w:明るさ
-    float4 params : TEXCOORD1;
+    // ワールド座標系の法線
+    float3 normal : TEXCOORD0;
+    // 虫食いに消すためのノイズの座標
+    float3 noisePos : TEXCOORD1;
+    // x:消え具合(0〜1) y:明るさ z:カメラからの奥行き
+    float3 params : TEXCOORD2;
 };
 
 // 法線を軸にした座標系で、ローカル方向をワールド方向へ変換する
@@ -79,8 +82,8 @@ SmokeBurstVSOutput main(VS_INPUT input)
     float riseRate = input.Binormal.y;
     // 寿命の倍率
     float lifeRate = input.Binormal.z;
-    // 板ポリの角(-1〜1)
-    float2 corner = input.TexCoords0;
+    // 球の中心から見た頂点の向き
+    float3 sphereDir = input.pos;
     // 粒ごとの明るさ
     float brightness = input.diffuse.r;
 
@@ -117,18 +120,21 @@ SmokeBurstVSOutput main(VS_INPUT input)
     float grow = 1.0f - pow(1.0f - age, 3.0f);
     float size = lerp(g_sizeStart, g_sizeEnd, grow) * sizeRate * alive;
 
-    // 透明度(出だしは素早く現れ、後半でゆっくり消える)
-    float fadeIn = smoothstep(0.0f, 0.06f, age);
-    float fadeOut = 1.0f - smoothstep(0.35f, 1.0f, age);
-    float alpha = fadeIn * fadeOut;
+    // 消え具合(後半で虫食いに削れていく。削れながら少し縮む)
+    float fade = smoothstep(0.35f, 1.0f, age);
 
-    // カメラ空間で板ポリを広げる(常にカメラを向くビルボード)
+    // 球をでこぼこにする。でこぼこは粒と発生ごとに変え、時間でうごめかせる
+    float seed = frac(seedRate + g_seed);
+    float3 offset = float3(seed * 31.0f, seed * 17.0f + g_time * 1.2f, seed * 53.0f);
+    float lump = Lump(sphereDir, offset);
+    worldPos += sphereDir * (lump * size * 0.7f * (1.0f - 0.3f * fade));
+
     float3 viewPos = mul(float4(worldPos, 1.0f), g_base.viewMatrix);
-    viewPos.xy += corner * size;
 
     output.svPos = mul(float4(viewPos, 1.0f), g_base.projectionMatrix);
-    output.uv = corner;
-    output.params = float4(age, alpha, frac(seedRate + g_seed), brightness);
+    output.normal = LumpNormal(sphereDir, offset, lump);
+    output.noisePos = sphereDir * 3.0f + offset;
+    output.params = float3(fade, brightness, viewPos.z);
 
     return output;
 }

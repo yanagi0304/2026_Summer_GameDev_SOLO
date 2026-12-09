@@ -54,10 +54,6 @@ SmokeBurstShader::SmokeBurstShader(const Vector3& origin, const Vector3& normal,
 	pixelParam.shadowColor[1] = 0.60f;
 	pixelParam.shadowColor[2] = 0.68f;
 	pixelParam.shadowColor[3] = 1.0f;
-	// 輪郭をノイズで崩す強さ
-	pixelParam.edgeNoise = 0.9f;
-	// 時間とともに煙が削れていく強さ
-	pixelParam.erosion = 0.8f;
 }
 
 // シェーダーの初期化

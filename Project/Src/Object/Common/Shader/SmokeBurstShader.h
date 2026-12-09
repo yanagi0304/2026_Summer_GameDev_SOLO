@@ -80,12 +80,6 @@ private:
 		float lightColor[4];
 		// 影側の煙の色(RGBA)
 		float shadowColor[4];
-
-		// 輪郭をノイズで崩す強さ
-		float edgeNoise;
-		// 時間とともに煙が削れていく強さ
-		float erosion;
-		float padding[2];
 	};
 
 	// 頂点シェーダー用の値

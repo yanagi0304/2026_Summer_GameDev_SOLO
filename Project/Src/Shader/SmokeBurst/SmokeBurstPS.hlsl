@@ -1,5 +1,6 @@
 // 煙が弾ける演出のピクセルシェーダー
-// テクスチャは使わず、ノイズで輪郭が崩れた煙の粒を描く
+// テクスチャは使わず、明るい面と影の面をはっきり塗り分ける
+#include "../Common/SmokeLump.hlsli"
 
 // 見た目の調整用パラメータ(b4)
 cbuffer SmokeBurstPSParameter : register(b4)
@@ -8,12 +9,6 @@ cbuffer SmokeBurstPSParameter : register(b4)
     float4 g_lightColor;
     // 影側の煙の色
     float4 g_shadowColor;
-
-    // 輪郭をノイズで崩す強さ
-    float g_edgeNoise;
-    // 時間とともに煙が削れていく強さ
-    float g_erosion;
-    float2 g_padding;
 };
 
 // 頂点シェーダーからの入力
@@ -21,74 +16,30 @@ struct SmokeBurstPSInput
 {
     // 画面上の位置
     float4 svPos : SV_POSITION;
-    // 板ポリ内の位置(-1〜1)
-    float2 uv : TEXCOORD0;
-    // x:年齢(0〜1) y:透明度 z:粒ごとの乱数 w:明るさ
-    float4 params : TEXCOORD1;
+    // ワールド座標系の法線
+    float3 normal : TEXCOORD0;
+    // 虫食いに消すためのノイズの座標
+    float3 noisePos : TEXCOORD1;
+    // x:消え具合(0〜1) y:明るさ z:カメラからの奥行き
+    float3 params : TEXCOORD2;
 };
-
-// 疑似乱数
-float Hash(float2 p)
-{
-    return frac(sin(dot(p, float2(127.1f, 311.7f))) * 43758.5453f);
-}
-
-// 2D Value Noise
-float Noise(float2 p)
-{
-    float2 i = floor(p);
-    float2 f = frac(p);
-
-    // 滑らかな補間
-    f = f * f * (3.0f - 2.0f * f);
-
-    float a = Hash(i);
-    float b = Hash(i + float2(1.0f, 0.0f));
-    float c = Hash(i + float2(0.0f, 1.0f));
-    float d = Hash(i + float2(1.0f, 1.0f));
-
-    return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
-}
-
-// 3層のノイズを合成(0〜1)
-float FBM(float2 p)
-{
-    float value = 0.0f;
-    float amplitude = 0.5f;
-
-    for (int i = 0; i < 3; ++i)
-    {
-        value += Noise(p) * amplitude;
-
-        p *= 2.0f;
-        amplitude *= 0.5f;
-    }
-
-    return value / 0.875f;
-}
 
 float4 main(SmokeBurstPSInput input) : SV_TARGET
 {
-    float2 p = input.uv;
-    float age = input.params.x;
-    float alpha = input.params.y;
-    float seed = input.params.z;
-    float brightness = input.params.w;
+    float fade = input.params.x;
+    float brightness = input.params.y;
+    float noise = Noise3(input.noisePos);
 
-    // 中心からの距離(円の外は描かない)
-    float r = length(p);
-    clip(1.0f - r);
+    // 消える時は、虫食いに削る
+    clip(noise - fade * 1.05f);
+    // カメラに近すぎる部分は削って、画面が煙でふさがらないようにする
+    clip(input.params.z - 100.0f - noise * 80.0f);
 
-    // 粒ごとに違うノイズの位置
-    float n = FBM(p * 1.8f + seed * 37.0f);
+    // 光は斜め上から
+    float diffuse = dot(normalize(input.normal), normalize(float3(0.35f, 0.85f, -0.40f)));
 
-    // 中心ほど濃く、外側をノイズで削る。年齢が進むほどさらに削れる
-    float density = (1.0f - r) + (n - 0.5f) * g_edgeNoise - age * g_erosion;
-    float a = smoothstep(0.0f, 0.3f, density) * alpha;
+    // 影 → 明るい面 の塗り分け
+    float3 color = lerp(g_shadowColor.rgb, g_lightColor.rgb, smoothstep(-0.10f, 0.05f, diffuse));
 
-    // 上側ほど明るく、ノイズで濃淡をつける
-    float light = saturate(0.55f + p.y * 0.25f + (n - 0.5f) * 0.6f);
-    float3 color = lerp(g_shadowColor.rgb, g_lightColor.rgb, light) * brightness;
-
-    return float4(color, a);
+    return float4(color * brightness, 1.0f);
 }
