@@ -35,6 +35,7 @@
 #include "../Weapon/Shield/AutoShield.h"
 
 #include "../Common/Effect/PolyDecompose/PolyDecompose.h"
+#include "../Common/Effect/BailOut/BailOut.h"
 
 #include "../../Manager/TimeScale/TimeScale.h"
 
@@ -225,6 +226,10 @@ void Jazz::Load(void)
 
 	for (auto& w : subSlot.set) { trigger->AddSub(w.first); }
 
+	// ベイルアウト演出(撃破されるまでは何も描かない)
+	bailOut = new BailOut();
+	AddChildActor(bailOut);
+
 #pragma endregion
 
 #pragma endregion
@@ -366,13 +371,56 @@ void Jazz::Load(void)
 
 void Jazz::OnDeath(void)
 {
-	SceneManager::GetIns().ChangeSceneFade(SCENE_ID::GameOver);
+	// 旋空の構えなどを解いてから、ベイルアウトを始める
+	ChangeState(STATE::Idle);
+	AttackOff();
+
+	bailingOut = true;
+	bailFrame = 0.0f;
+	bailOut->Play(trans.pos);
+}
+
+void Jazz::Update(void)
+{
+	if (!bailingOut)
+	{
+		CharacterBase::Update();
+		return;
+	}
+
+	// ゲームオーバーへ移るまでの時間(フレーム)。光の柱が見えてから切り替える
+	constexpr float GAME_OVER_FRAME = BailOut::CHARGE_FRAMES + 90.0f;
+
+	const float before = bailFrame;
+	bailFrame += TimeScale::Get();
+	bailOut->Update();
+
+	if (bailFrame < BailOut::CHARGE_FRAMES)
+	{
+		BailOut::SetBodyGlow(trans.model, bailFrame / BailOut::CHARGE_FRAMES);
+	}
+	else if (before < BailOut::CHARGE_FRAMES)
+	{
+		// 体が弾けたら、持っている武器も消す
+		for (WeaponSlot* slot : { &mainSlot, &subSlot })
+		{
+			if (auto it = slot->set.find(slot->currentID); it != slot->set.end()) { it->second->SetIsActive(false); }
+		}
+	}
+
+	if (before < GAME_OVER_FRAME && bailFrame >= GAME_OVER_FRAME)
+	{
+		SceneManager::GetIns().ChangeSceneFade(SCENE_ID::GameOver);
+	}
 }
 
 void Jazz::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const CollisionResult& result)
 {
 	// 自分(本体)が受ける攻撃だけを見る
 	if (ownTag != COLLIDER_TAG::Player) { return; }
+
+	// ベイルアウト中は、もう攻撃を受けない
+	if (bailingOut) { return; }
 
 	// 敵の近接攻撃
 	if (other.GetTag() == COLLIDER_TAG::EnemyAttack)
@@ -616,6 +664,13 @@ void Jazz::AimRotate(void)
 
 void Jazz::Draw(void)
 {
+	// 弾けた後は、体を描かずにUIだけ出す
+	if (bailingOut && bailFrame >= BailOut::CHARGE_FRAMES)
+	{
+		SubDraw();
+		return;
+	}
+
 	// 通常は、そのままモデルを描く
 	if (spawnEffect == nullptr)
 	{

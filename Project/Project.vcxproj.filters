@@ -111,6 +111,7 @@
     <ClCompile Include="Src\Object\Weapon\Manager\State\ShooterSplitState.cpp" />
     <ClCompile Include="Src\Object\Common\Shader\SmokeBurstShader.cpp" />
     <ClCompile Include="Src\Object\Common\Effect\SmokeBurst\SmokeBurst.cpp" />
+    <ClCompile Include="Src\Object\Common\Effect\BailOut\BailOut.cpp" />
     <ClCompile Include="Src\Object\Common\Effect\SenkuSlash\SenkuSlash.cpp" />
     <ClCompile Include="Src\Object\Common\Shader\SenkuSlashShader.cpp" />
     <ClCompile Include="Src\Object\Common\Effect\PolyDecompose\PolyDecompose.cpp" />
@@ -261,6 +262,7 @@
     <ClInclude Include="Src\Object\Weapon\Manager\State\ShooterStateBase.h" />
     <ClInclude Include="Src\Object\Common\Shader\SmokeBurstShader.h" />
     <ClInclude Include="Src\Object\Common\Effect\SmokeBurst\SmokeBurst.h" />
+    <ClInclude Include="Src\Object\Common\Effect\BailOut\BailOut.h" />
     <ClInclude Include="Src\Object\Common\Effect\SphereMesh.h" />
     <ClInclude Include="Src\Object\Common\Effect\SenkuSlash\SenkuSlash.h" />
     <ClInclude Include="Src\Object\Common\Shader\SenkuSlashShader.h" />
@@ -352,7 +354,9 @@
     <FxCompile Include="Src\Shader\SkyBox\SkyBoxPS.hlsl" />
     <FxCompile Include="Src\Shader\SkyBox\SkyBoxVS.hlsl" />
     <FxCompile Include="Src\Shader\SmokeBurst\SmokeBurstPS.hlsl" />
+    <FxCompile Include="Src\Shader\BailOutSmoke\BailOutSmokePS.hlsl" />
     <FxCompile Include="Src\Shader\SmokeBurst\SmokeBurstVS.hlsl" />
+    <FxCompile Include="Src\Shader\BailOutSmoke\BailOutSmokeVS.hlsl" />
     <FxCompile Include="Src\Shader\PolyDecompose\PolyDecomposeVS.hlsl" />
     <FxCompile Include="Src\Shader\PolyDecompose\PolyDecomposeGS.hlsl" />
     <FxCompile Include="Src\Shader\PolyDecompose\PolyDecomposePS.hlsl" />

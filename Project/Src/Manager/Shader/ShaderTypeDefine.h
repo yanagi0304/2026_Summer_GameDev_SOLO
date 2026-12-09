@@ -35,6 +35,9 @@ enum class VERTEX_SHADER_TYPE
     // ポリゴン分解
     PolyDecompose,
 
+    // ベイルアウトの煙
+    BailOutSmoke,
+
     // ホログラム
     Hologram1Frame,
     Hologram4Frame,
@@ -88,6 +91,9 @@ enum class PIXEL_SHADER_TYPE
 
     // ポリゴン分解
     PolyDecompose,
+
+    // ベイルアウトの煙
+    BailOutSmoke,
 
     // ホログラム(モデル)
     HologramModel,

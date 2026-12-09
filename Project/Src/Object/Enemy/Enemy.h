@@ -89,8 +89,18 @@ public:
 	bool IsChasing(void)const;
 
 	// 倒された状態にする(実際の撤去はEnemyManagerが行う。攻撃のダメージ処理から呼ぶ想定)
-	void Defeat(void) { defeated = true; }
+	void Defeat(void) { defeated = true; AttackOff(); }
 	bool IsDefeated(void)const { return defeated; }
+
+	// 倒されたら、動きを止めて白く光る(ベイルアウト演出の溜め)
+	void Update(void)override;
+
+	// ベイルアウト演出を始めたか / 始めた印を付ける
+	bool IsBailingOut(void)const { return bailingOut; }
+	void StartBailOut(void) { bailingOut = true; }
+
+	// 弾ける時間になったか(なったら撤去してよい)
+	bool IsBodyGone(void)const;
 
 	// トリオンが0になったら、倒れた状態にする(ゲームオーバーにはならない)
 	void OnDeath(void) override { Defeat(); }
@@ -223,6 +233,10 @@ private:
 
 	// 倒されたか
 	bool defeated;
+
+	// ベイルアウト演出を始めたか / 倒されてからの経過フレーム
+	bool bailingOut = false;
+	float bailFrame = 0.0f;
 
 	// 追跡状態(CharacterBaseが所有する。デバッグ表示用に保持)
 	EnemyChaseState* chaseState;

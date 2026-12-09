@@ -136,7 +136,8 @@ void GameScene::SubPostUpdate(void)
 	}
 
 	// ゲームクリア: 全ウェーブの敵を倒したら(右Shiftは確認用の強制クリア)
-	const bool allEnemiesDefeated = enemyManager && enemyManager->GetWave().IsFinished();
+	// (最後の敵のベイルアウト演出が終わってから)
+	const bool allEnemiesDefeated = enemyManager && enemyManager->GetWave().IsFinished() && !enemyManager->IsBailOutPlaying();
 	if (CheckHitKey(KEY_INPUT_RSHIFT) == 1 || allEnemiesDefeated) {
 		SceneManager::GetIns().ChangeSceneFade(SCENE_ID::GameClear);
 	}

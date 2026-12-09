@@ -156,6 +156,7 @@ $(ProjectDir)Lib\Enet;</AdditionalLibraryDirectories>
     <ClCompile Include="Src\Object\CameraCollOperator\CameraLineCollOperator.cpp" />
     <ClCompile Include="Src\Object\CameraCollOperator\CameraPointCollOperator.cpp" />
     <ClCompile Include="Src\Object\Common\Effect\SmokeBurst\SmokeBurst.cpp" />
+    <ClCompile Include="Src\Object\Common\Effect\BailOut\BailOut.cpp" />
     <ClCompile Include="Src\Object\Common\Effect\SenkuSlash\SenkuSlash.cpp" />
     <ClCompile Include="Src\Object\Common\Shader\SenkuSlashShader.cpp" />
     <ClCompile Include="Src\Object\Common\Effect\PolyDecompose\PolyDecompose.cpp" />
@@ -276,6 +277,7 @@ $(ProjectDir)Lib\Enet;</AdditionalLibraryDirectories>
     <ClInclude Include="Src\Object\CameraCollOperator\CameraLineCollOperator.h" />
     <ClInclude Include="Src\Object\CameraCollOperator\CameraPointCollOperator.h" />
     <ClInclude Include="Src\Object\Common\Effect\SmokeBurst\SmokeBurst.h" />
+    <ClInclude Include="Src\Object\Common\Effect\BailOut\BailOut.h" />
     <ClInclude Include="Src\Object\Common\Effect\SphereMesh.h" />
     <ClInclude Include="Src\Object\Common\Effect\SenkuSlash\SenkuSlash.h" />
     <ClInclude Include="Src\Object\Common\Shader\SenkuSlashShader.h" />
@@ -672,7 +674,23 @@ $(ProjectDir)Lib\Enet;</AdditionalLibraryDirectories>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Pixel</ShaderType>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">5.0</ShaderModel>
     </FxCompile>
+    <FxCompile Include="Src\Shader\BailOutSmoke\BailOutSmokePS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">5.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">5.0</ShaderModel>
+    </FxCompile>
     <FxCompile Include="Src\Shader\SmokeBurst\SmokeBurstVS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">5.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">5.0</ShaderModel>
+    </FxCompile>
+    <FxCompile Include="Src\Shader\BailOutSmoke\BailOutSmokeVS.hlsl">
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Vertex</ShaderType>

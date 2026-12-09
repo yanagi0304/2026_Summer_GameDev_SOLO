@@ -13,6 +13,7 @@
 
 #include "../Common/DataLoad/ParameterLoad.h"
 #include "../Common/Effect/SmokeBurst/SmokeBurst.h"
+#include "../Common/Effect/BailOut/BailOut.h"
 #include "../Weapon/Asteroid/Asteroid.h"
 #include "../Weapon/Manager/AsteroidSwarm.h"
 
@@ -59,6 +60,9 @@ namespace
 
 	// 1組に入れる煙の数
 	constexpr int SMOKE_PER_SET = 6;
+
+	// 読み込み時に作っておく、ベイルアウト演出の数(同時に倒れる敵の最大数)
+	constexpr int BAILOUT_NUM = 6;
 }
 
 EnemyManager::EnemyManager(const NavGrid& grid, NavManager& nav, const Vector3* targetPos, ActorFunc addActor, ActorFunc removeActor) :
@@ -86,6 +90,13 @@ EnemyManager::EnemyManager(const NavGrid& grid, NavManager& nav, const Vector3* 
 
 	// 弾と煙は、出現のたびに作ると重いので、ここでまとめて作っておく
 	for (int i = 0; i < PREWARM_BULLET_SETS; ++i) { bulletSets.push_back(CreateBulletSet()); }
+
+	for (int i = 0; i < BAILOUT_NUM; ++i)
+	{
+		BailOut* bailOut = new BailOut();
+		addActor(bailOut);
+		bailOuts.push_back(bailOut);
+	}
 }
 
 EnemyManager::~EnemyManager(void)
@@ -110,7 +121,16 @@ void EnemyManager::Update(void)
 			enemy->Defeat();
 		}
 
-		if (enemy->IsDefeated())
+		// 倒されたら、ベイルアウト演出を始める
+		if (enemy->IsDefeated() && !enemy->IsBailingOut())
+		{
+			enemy->StartBailOut();
+			bailOuts[nextBailOut]->Play(enemy->GetPos());
+			nextBailOut = (nextBailOut + 1) % static_cast<int>(bailOuts.size());
+		}
+
+		// 体が弾ける時間になったら撤去する
+		if (enemy->IsDefeated() && enemy->IsBodyGone())
 		{
 			// 先に一覧から外してから解放する
 			enemies.erase(enemies.begin() + i);
@@ -225,6 +245,11 @@ std::shared_ptr<EnemyManager::BulletSet> EnemyManager::AcquireBulletSet(void)
 	bulletSets.back()->inUse = true;
 	return bulletSets.back();
 }
+bool EnemyManager::IsBailOutPlaying(void)const
+{
+	return std::any_of(bailOuts.begin(), bailOuts.end(), [](const BailOut* bailOut) { return bailOut->IsPlaying(); });
+}
+
 void EnemyManager::DefeatAll(void)
 {
 	for (Enemy* enemy : enemies) { enemy->Defeat(); }

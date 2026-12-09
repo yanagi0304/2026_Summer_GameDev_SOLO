@@ -26,6 +26,7 @@
 
 #include "../Weapon/Kogetsu/Kogetsu.h"
 #include "../Common/Effect/PolyDecompose/PolyDecompose.h"
+#include "../Common/Effect/BailOut/BailOut.h"
 #include "../../Manager/Camera/CurrentCamera.h"
 
 Enemy::Enemy(const NavContext& nav, const Vector3* targetPos, const Vector3& spawnPos, const std::vector<Enemy*>* peers, int baseModel, const Combat& combat) :
@@ -235,6 +236,24 @@ void Enemy::SubUpdate(void)
 			if (kogetsu != nullptr) { kogetsu->SetIsActive(true); }
 		}
 	}
+}
+
+void Enemy::Update(void)
+{
+	if (!defeated)
+	{
+		CharacterBase::Update();
+		return;
+	}
+
+	// “|‚³‚ê‚½Œã‚ÍA‚»‚ÌŽp¨‚Ì‚Ü‚ÜŽ~‚Ü‚Á‚Ä”’‚­Œõ‚é
+	bailFrame += TimeScale::Get();
+	BailOut::SetBodyGlow(trans.model, bailFrame / BailOut::CHARGE_FRAMES);
+}
+
+bool Enemy::IsBodyGone(void)const
+{
+	return bailFrame >= BailOut::CHARGE_FRAMES;
 }
 
 bool Enemy::IsChasing(void)const

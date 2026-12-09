@@ -168,6 +168,12 @@ private:
 			"PolyDecomposeVS"
 		},
 
+		// ベイルアウトの煙
+		{
+			VERTEX_SHADER_TYPE::BailOutSmoke,
+			"BailOutSmokeVS"
+		},
+
 		// ホログラム
 		{
 			VERTEX_SHADER_TYPE::Hologram1Frame,
@@ -276,6 +282,12 @@ private:
 		{
 			PIXEL_SHADER_TYPE::PolyDecompose,
 			"PolyDecomposePS"
+		},
+
+		// ベイルアウトの煙
+		{
+			PIXEL_SHADER_TYPE::BailOutSmoke,
+			"BailOutSmokePS"
 		},
 
 		// ホログラム(モデル)

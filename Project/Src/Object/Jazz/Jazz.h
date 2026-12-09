@@ -11,6 +11,7 @@
 #include "../Weapon/TriggerTypeDefine.h"
 #include "../Weapon/LockOn/LockOnSystem.h"
 
+class BailOut;
 class TriggerUI;
 class WeaponBase;
 
@@ -26,6 +27,9 @@ public:
 
 	// 描画(生成演出中は、ポリゴン分解で描く)
 	void Draw(void)override;
+
+	// 更新(ベイルアウト中は、動きを止めて演出だけ進める)
+	void Update(void)override;
 
 	// 生成演出の最中か
 	bool IsSpawning(void)const { return spawnEffect != nullptr; }
@@ -167,7 +171,7 @@ private:
 
 	void SubDraw(void)override;
 
-	// トリオンが0になったら、ゲームオーバーにする
+	// トリオンが0になったら、ベイルアウトしてからゲームオーバーにする
 	void OnDeath(void) override;
 
 	// メインスロットに指定の武器がセットされているか
@@ -198,6 +202,13 @@ private:
 
 	// ハウンドのロックオン
 	LockOnSystem lockOn;
+
+	// ベイルアウト演出(子アクター)
+	BailOut* bailOut = nullptr;
+
+	// ベイルアウト中か / 始まってからの経過フレーム
+	bool bailingOut = false;
+	float bailFrame = 0.0f;
 
 	// 生成演出
 	PolyDecompose* spawnEffect;

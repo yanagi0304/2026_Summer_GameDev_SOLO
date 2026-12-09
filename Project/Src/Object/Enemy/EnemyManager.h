@@ -15,6 +15,7 @@ class NavManager;
 class ActorBase;
 class Asteroid;
 class SmokeBurst;
+class BailOut;
 
 // 敵の出現・撤去とウェーブの進行を担当する
 // シーンのActor管理(AddActor/RemoveActor)は、シーンから関数として渡してもらう
@@ -45,6 +46,9 @@ public:
 	int GetAliveCount(void)const;
 
 	const WaveController& GetWave(void)const { return wave; }
+
+	// ベイルアウト演出がまだ出ているか(クリア画面へ移るのを待つのに使う)
+	bool IsBailOutPlaying(void)const;
 
 	// 出現中の敵の一覧(ポインタは保持せず、そのフレーム内だけで使うこと)
 	const std::vector<Enemy*>& GetEnemies(void)const { return enemies; }
@@ -114,6 +118,10 @@ private:
 
 	// 弾と煙の組(使い回す)
 	std::vector<std::shared_ptr<BulletSet>> bulletSets;
+
+	// ベイルアウト演出(使い回す。所有はシーン) / 次に使う番号
+	std::vector<BailOut*> bailOuts;
+	int nextBailOut = 0;
 
 	// 敵の弾の設定(速さとダメージは、敵のパラメーターと同じ値)
 	ShooterConfig bulletConfig;
