@@ -11,6 +11,7 @@
 #include "Trion.h"
 
 #include "../Collider/SphereCollider.h"
+#include "../Collider/CapsuleCollider.h"
 
 #include "../MotionController/MotionControllerBase.h"
 #include "../../../Manager/TimeScale/TimeScale.h"
@@ -78,6 +79,9 @@ void CharacterBase::BaseUpdate(void)
 
 	// 段差を登る(速度が決まった後、PhysicsBodyのStepで移動する前に行う)
 	UpdateStepClimb();
+
+	// 速い移動で壁を通り抜けないようにする(速度を使う処理の一番最後に行う)
+	PreventTunneling();
 
 	// アニメーション更新
 	if (anime) {
@@ -252,6 +256,64 @@ void CharacterBase::UpdateStepClimb(void)
 	body->SetVelocity(Vector3(forward.x, (std::max)(velocity.y, 0.0f), forward.z));
 }
 #pragma endregion
+
+void CharacterBase::PreventTunneling(void)
+{
+	// これより遅ければ、通常の押し出しで足りる(1フレームの移動量。cm)
+	constexpr float FAST_MOVE = 20.0f;
+
+	PhysicsBody* body = GetPhysicsBody();
+	const float timeScale = TimeScale::Get();
+	if (body == nullptr || body->IsFrozen() || timeScale <= 0.0f || !CurrentCollisionManager::Exists()) { return; }
+
+	Vector3 move = body->GetVelocity() * timeScale;
+	if (move.LengthSq() <= FAST_MOVE * FAST_MOVE) { return; }
+
+	// 体のカプセルを使う(自分のコライダーは、武器などの子より先に並んでいる)
+	const CapsuleCollider* capsule = nullptr;
+	for (ColliderBase* collider : GetColliders())
+	{
+		if (collider->GetShape() == COLLIDER_SHAPE::Capsule) { capsule = static_cast<CapsuleCollider*>(collider); break; }
+	}
+	if (capsule == nullptr) { return; }
+
+	const float radius = capsule->GetRadius();
+	const Vector3 start = capsule->GetStartPos();
+	const Vector3 end = capsule->GetEndPos();
+	const Vector3 points[3] = { start, (start + end) * 0.5f, end };
+
+	bool blocked = false;
+	CollisionManager& collision = CurrentCollisionManager::Get();
+
+	// 角に当たった時のために2回調べる
+	for (int pass = 0; pass < 2; ++pass)
+	{
+		for (const Vector3& point : points)
+		{
+			const float length = move.Length();
+			if (length <= 1.0e-3f) { break; }
+			const Vector3 dir = move / length;
+
+			RaycastHit hit;
+			if (!collision.RaycastObstacle(point, dir, length + radius * 5.0f, hit)) { continue; }
+
+			// 面に向かっている度合い(1=正面)。浅い角度は下限を設ける
+			const float approach = -dir.Dot(hit.normal);
+			if (approach <= 0.0f) { continue; }
+
+			// 体が面に触れるまでに進める距離
+			const float allowed = (std::max)(0.0f, hit.distance - radius / (std::max)(approach, 0.2f));
+			if (allowed >= length) { continue; }
+
+			// はみ出す分のうち、面に向かう成分だけを打ち消す(面に沿っては滑る)
+			move += hit.normal * ((length - allowed) * approach);
+			blocked = true;
+		}
+	}
+
+	if (blocked) { body->SetVelocity(move / timeScale); }
+}
+
 void CharacterBase::AddMotionController(MotionControllerBase* controller)
 {
 	// 同一ポインタの再登録では何もしない。

@@ -151,6 +151,9 @@ public:
 	// メッシュはBVHで絞り込むので、大きなステージでも毎フレーム呼べる
 	bool RaycastStage(const Vector3& origin, const Vector3& direction, float maxDistance, RaycastHit& result);
 
+	// ステージと、動かないメッシュ(ビルなど)を対象にしたレイキャスト。通り抜けてはいけない物を調べる時に使う
+	bool RaycastObstacle(const Vector3& origin, const Vector3& direction, float maxDistance, RaycastHit& result);
+
 	// チャンク描画
 	void DrawChunkGrid(const Vector3& cameraPos) const;
 
@@ -193,8 +196,9 @@ private:
 	// レイキャスト用の三角形候補の作業バッファ
 	std::vector<unsigned int> raycastTriangleBuffer;
 
-	// レイキャストの実体(stageOnlyがtrueならステージのグループだけを対象にする)
-	bool RaycastImpl(const Vector3& origin, const Vector3& direction, float maxDistance, RaycastHit& result, bool stageOnly);
+	// レイキャストの実体(stageOnlyがtrueならステージのグループだけ、
+	// obstacleOnlyがtrueならステージと動かないメッシュだけを対象にする)
+	bool RaycastImpl(const Vector3& origin, const Vector3& direction, float maxDistance, RaycastHit& result, bool stageOnly, bool obstacleOnly = false);
 
 
 #pragma region 判定の振り分け

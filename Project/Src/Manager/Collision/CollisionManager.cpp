@@ -3151,7 +3151,7 @@ RaycastHit CollisionManager::Raycast(const Vector3& origin, const Vector3& direc
     return hit;
 }
 
-bool CollisionManager::RaycastImpl(const Vector3& origin, const Vector3& direction, float maxDistance, RaycastHit& result, bool stageOnly)
+bool CollisionManager::RaycastImpl(const Vector3& origin, const Vector3& direction, float maxDistance, RaycastHit& result, bool stageOnly, bool obstacleOnly)
 {
     result = RaycastHit{};
     constexpr float eps = 1.0e-6f;
@@ -3199,6 +3199,11 @@ bool CollisionManager::RaycastImpl(const Vector3& origin, const Vector3& directi
 				collider->GetTag() == COLLIDER_TAG::CameraLine ||
 				collider->GetTag() == COLLIDER_TAG::CameraPoint
 				) {
+				continue;
+			}
+			// 障害物だけを調べる場合は、ステージ以外は動かないメッシュに限る
+			if (obstacleOnly && i != (int)COLLIDER_GROUP::Stage &&
+				(collider->GetShape() != COLLIDER_SHAPE::Mesh || collider->GetMobility() != COLLIDER_MOBILITY::Static)) {
 				continue;
 			}
 
@@ -3327,6 +3332,11 @@ bool CollisionManager::Raycast(const Vector3& origin, const Vector3& direction, 
 bool CollisionManager::RaycastStage(const Vector3& origin, const Vector3& direction, float maxDistance, RaycastHit& result)
 {
 	return RaycastImpl(origin, direction, maxDistance, result, true);
+}
+
+bool CollisionManager::RaycastObstacle(const Vector3& origin, const Vector3& direction, float maxDistance, RaycastHit& result)
+{
+	return RaycastImpl(origin, direction, maxDistance, result, false, true);
 }
 
 #pragma endregion

@@ -79,6 +79,9 @@ private:
 	// 押しているのに前へ進めていない間、少しずつ持ち上げる(縁石・段差・坂を登る)
 	void UpdateStepClimb(void);
 
+	// 速く動く時(ダッシュ切りなど)に、壁や床を通り抜けないよう、移動する前に速度を抑える
+	void PreventTunneling(void);
+
 	// キャラクターベース固有の更新処理
 	void BaseUpdate(void) override final;
 	// キャラクターベース固有の解放処理
