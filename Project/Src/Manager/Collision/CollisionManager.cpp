@@ -2,6 +2,7 @@
 #include <cassert>
 #include"CollisionManager.h"
 #include "ContactSolver.h"
+#include "ColliderHitMatrix.h"
 
 #include <algorithm>
 #include <array>
@@ -800,14 +801,8 @@ void CollisionManager::CheckPairOnce(ColliderBase* a, ColliderBase* b)
 	// 同じアクターに紐づいているコライダー同士も判定しない
 	if (a->GetActor() == b->GetActor()) { return; }
 
-	const auto isBullet = [](COLLIDER_TAG t) { return t == COLLIDER_TAG::Asteroid || t == COLLIDER_TAG::EnemyAsteroid; };
-	if (isBullet(a->GetTag()) && isBullet(b->GetTag())) { return; }
-
-	// Autoシールドの検知範囲は大きいので、敵の弾以外とは判定しない
-	const bool aSensor = a->GetTag() == COLLIDER_TAG::AutoShild;
-	const bool bSensor = b->GetTag() == COLLIDER_TAG::AutoShild;
-	if (aSensor && b->GetTag() != COLLIDER_TAG::EnemyAsteroid) { return; }
-	if (bSensor && a->GetTag() != COLLIDER_TAG::EnemyAsteroid) { return; }
+	// タグどうしが当たらない組み合わせなら判定しない(ルールはColliderHitMatrixにまとめてある)
+	if (!ColliderHitMatrix::CanHit(a->GetTag(), b->GetTag())) { return; }
 
 	// 判定候補の数を記録（同一ペアの重複を含む）
 	checkStats.pairCandidates++;

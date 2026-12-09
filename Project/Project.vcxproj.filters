@@ -137,6 +137,7 @@
     <ClInclude Include="Src\Object\Common\DebugObject\SphereDebugObject.h" />
     <ClInclude Include="Src\Object\Common\AnimationController\AnimationController.h" />
     <ClInclude Include="Src\Manager\Collision\CollisionManager.h" />
+    <ClInclude Include="Src\Manager\Collision\ColliderHitMatrix.h" />
     <ClInclude Include="Src\Manager\FPS\FPS.h" />
     <ClInclude Include="Src\Manager\Input\InputManager.h" />
     <ClInclude Include="Src\Manager\Loading\Loading.h" />

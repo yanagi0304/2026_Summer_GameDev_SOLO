@@ -48,4 +48,7 @@ enum class COLLIDER_TAG
 
 	CameraLine,
 	CameraPoint,
+
+	// タグの数(衝突マトリクスの大きさに使う。必ず最後に置く)
+	Max,
 };
