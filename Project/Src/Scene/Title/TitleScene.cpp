@@ -1,5 +1,7 @@
 #include "TitleScene.h"
 
+#include "../../Object/Common/DataLoad/ParameterLoad.h"
+
 #include "../../Application/Application.h"
 
 #include "../../Manager/Input/InputManager.h"
@@ -12,6 +14,10 @@
 
 namespace
 {
+	// パラメーターのフォルダとファイル名
+	constexpr const char* PARAMETER_PATH = "Data/Parameter/Title/";
+	constexpr const char* PARAMETER_FILE = "Init";
+
 	// ランダム再生するアニメーション
 	constexpr int RANDOM_ANIMES[] = {
 		CHARACTER_ANIME::IDLE,
@@ -42,22 +48,52 @@ void TitleScene::SubPostLoad(void)
 	// 音声のシーン切り替え
 	Snd::GetIns().ChangeScene("Title");
 
+	// パラメーター(Data/Parameter/Title/Init.csv)
+	const ParameterLoad parameter(PARAMETER_PATH);
+
 #pragma region 画像の設定
 
-	// 背景画像の読み込み
+	// 背景
 	background.Load("Data/Image/Title/TitleBackImage.png");
 	background.size = { App::SCREEN_SIZE_X,App::SCREEN_SIZE_Y };
 
-	// タイトルロゴの設定
+	// タイトルロゴ
 	titleLogo.Load("Data/Image/Title/TitleLogo.png");
-	titleLogo.pos = { 426,196 };
-	titleLogo.scale = 0.45;
+	titleLogo.pos = parameter.GetParameterToVector2I(PARAMETER_FILE, "LogoPos");
+	titleLogo.scale = parameter.GetParameter(PARAMETER_FILE, "LogoScale");
+
+	// スタートボタン
+	GameStart.Load("Data/Image/Title/Gamestart_normal.png");
+	GameStart.LoadSelected("Data/Image/Title/Gamestart_selected.png");
+	GameStart.pos = parameter.GetParameterToVector2I(PARAMETER_FILE, "GameStartPos");
+	GameStart.scale = parameter.GetParameter(PARAMETER_FILE, "GameStartScale");
+
+	// 終了ボタン
+	Quit.Load("Data/Image/Title/Quit_normal.png");
+	Quit.LoadSelected("Data/Image/Title/Quit_selected.png");
+	Quit.pos = parameter.GetParameterToVector2I(PARAMETER_FILE, "QuitPos");
+	Quit.scale = parameter.GetParameter(PARAMETER_FILE, "QuitScale");
 
 #pragma endregion
 
-	// モデルの読み込み
-	trans.LoadModel("Character/WoChamolenium/WoChamolenium");
+#pragma region モデルの設定
 
+	trans.LoadModel("Character/WoChamolenium/WoChamolenium");
+	trans.pos = parameter.GetParameterToVector3(PARAMETER_FILE, "ModelPos");
+	trans.scale = parameter.GetParameterToVector3(PARAMETER_FILE, "ModelScale");
+	animeSpeed = parameter.GetParameter(PARAMETER_FILE, "AnimeSpeed");
+	rotatePower = parameter.GetParameter(PARAMETER_FILE, "RotatePower");
+
+#pragma endregion
+
+#pragma region カメラの設定
+
+	cameraPos = parameter.GetParameterToVector3(PARAMETER_FILE, "CameraPos");
+	cameraTarget = parameter.GetParameterToVector3(PARAMETER_FILE, "CameraTarget");
+	cameraNear = parameter.GetParameter(PARAMETER_FILE, "CameraNear");
+	cameraFar = parameter.GetParameter(PARAMETER_FILE, "CameraFar");
+
+#pragma endregion
 }
 
 void TitleScene::SubPostInit(void)
@@ -65,18 +101,13 @@ void TitleScene::SubPostInit(void)
 	// シェーダーの初期化
 	hologramShader.Init();
 
-	// モデルの大きさと位置
-	trans.scale = Vector3(1.75f, 1.75f, 1.75f);
-	trans.pos = Vector3(130.0f, 0.0f, 0.0f);
-
 	// 待機アニメーションをループ再生
-	static constexpr float IDLE_ANIME_SPEED = 0.5f;
 	anime = new AnimationController(trans.model);
-	anime->AddInFbx(CHARACTER_ANIME::IDLE, IDLE_ANIME_SPEED, true, CHARACTER_ANIME::IDLE);
-	anime->AddInFbx(CHARACTER_ANIME::WALK, IDLE_ANIME_SPEED, true, CHARACTER_ANIME::WALK);
-	anime->AddInFbx(CHARACTER_ANIME::RUN, IDLE_ANIME_SPEED, true, CHARACTER_ANIME::RUN);
-	anime->AddInFbx(CHARACTER_ANIME::NinjaRun, IDLE_ANIME_SPEED, true, CHARACTER_ANIME::NinjaRun);
-	anime->AddInFbx(CHARACTER_ANIME::JUMPING, IDLE_ANIME_SPEED, true, CHARACTER_ANIME::JUMPING);
+	anime->AddInFbx(CHARACTER_ANIME::IDLE, animeSpeed, true, CHARACTER_ANIME::IDLE);
+	anime->AddInFbx(CHARACTER_ANIME::WALK, animeSpeed, true, CHARACTER_ANIME::WALK);
+	anime->AddInFbx(CHARACTER_ANIME::RUN, animeSpeed, true, CHARACTER_ANIME::RUN);
+	anime->AddInFbx(CHARACTER_ANIME::NinjaRun, animeSpeed, true, CHARACTER_ANIME::NinjaRun);
+	anime->AddInFbx(CHARACTER_ANIME::JUMPING, animeSpeed, true, CHARACTER_ANIME::JUMPING);
 	PlayRandamAnim(*anime);
 }
 
@@ -87,16 +118,21 @@ void TitleScene::SubPostUpdate(void)
 		App::GetIns().GameEnd();
 	}
 
-	// 決定
-	if (Input::GetIns().GetInfo(KEY_TYPE::Enter).down) {
-		SceneManager::GetIns().ChangeSceneFade(SCENE_ID::Game);
+	// ボタンの選択(2つなので、上下どちらでも切り替える)
+	if (Input::GetIns().GetInfo(KEY_TYPE::Up).down || Input::GetIns().GetInfo(KEY_TYPE::Down).down) {
+		select = (select == SELECT::GameStart) ? SELECT::Quit : SELECT::GameStart;
 	}
 
-	static constexpr float MOVE_POWER = 2.0f;
+	// 決定
+	if (Input::GetIns().GetInfo(KEY_TYPE::Enter).down) {
+		if (select == SELECT::GameStart) { SceneManager::GetIns().ChangeSceneFade(SCENE_ID::Game); }
+		else { App::GetIns().GameEnd(); }
+	}
+
 	//if (Input::GetIns().GetInfo(Input::KEY_TYPE::PlayerMoveFront).now) { titleLogo.pos.y -= MOVE_POWER; }
 	//if (Input::GetIns().GetInfo(Input::KEY_TYPE::PlayerMoveBack).now) { titleLogo.pos.y += MOVE_POWER; }
-	if (Input::GetIns().GetInfo(KEY_TYPE::PlayerMoveLeft).now) { trans.AddAngleYDeg(MOVE_POWER); }
-	if (Input::GetIns().GetInfo(KEY_TYPE::PlayerMoveRight).now) { trans.AddAngleYDeg(-MOVE_POWER); }
+	if (Input::GetIns().GetInfo(KEY_TYPE::PlayerMoveLeft).now) { trans.AddAngleYDeg(rotatePower); }
+	if (Input::GetIns().GetInfo(KEY_TYPE::PlayerMoveRight).now) { trans.AddAngleYDeg(-rotatePower); }
 
 
 	// アニメーションの更新
@@ -114,9 +150,12 @@ void TitleScene::SubUiDraw(void)
 	background.Draw();
 	// タイトルロゴの描画
 	titleLogo.DrawRota();
+	// 選択ボタンの描画
+	GameStart.DrawRota(select == SELECT::GameStart);
+	Quit.DrawRota(select == SELECT::Quit);
 
-	SetCameraNearFar(1.0f, 5000.0f);
-	SetCameraPositionAndTarget_UpVecY(VGet(0.0f, 90.0f, -260.0f), VGet(0.0f, 90.0f, 0.0f));
+	SetCameraNearFar(cameraNear, cameraFar);
+	SetCameraPositionAndTarget_UpVecY(cameraPos.ToVECTOR(), cameraTarget.ToVECTOR());
 
 	// モデルをホログラムで描画
 	hologramShader.DrawModel(trans);
@@ -131,6 +170,8 @@ void TitleScene::SubPostRelease(void)
 	// 画像の解放
 	background.Release();
 	titleLogo.Release();
+	GameStart.Release();
+	Quit.Release();
 
 	// アニメーションの解放(モデルより先に行う)
 	if (anime != nullptr) {

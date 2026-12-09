@@ -1,0 +1,14 @@
+AnimeSpeed,0.5
+CameraPos,0,90,-260
+CameraFar,5000
+CameraNear,1
+CameraTarget,0,90,0
+GameStartPos,350,450
+GameStartScale,0.5
+ModelPos,130,0,0
+ModelScale,1.75,1.75,1.75
+RotatePower,2
+LogoPos,426,196
+LogoScale,0.45
+QuitPos,350,600
+QuitScale,0.5

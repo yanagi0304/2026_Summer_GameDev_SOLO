@@ -25,19 +25,22 @@ struct ImageData
 	float scale;
 	// 画像の回転角度
 	float rotate;
+	// 選択中に表示する画像のハンドル(ボタン用)
+	int selectedHandle;
 
 	// コンストラクタ
-	ImageData() : handle(-1), pos{ 0, 0 }, size{ 0, 0 }, scale(1.0f), rotate(0.0f) {}
+	ImageData() : handle(-1), pos{ 0, 0 }, size{ 0, 0 }, scale(1.0f), rotate(0.0f), selectedHandle(-1) {}
 
 	// 読み込み
 	void Load(const char* path) { handle = LoadGraph(path); }
+	void LoadSelected(const char* path) { selectedHandle = LoadGraph(path); }
 
 	// 描画
 	void Draw(void) const {
 		DrawExtendGraph(pos.x, pos.y, pos.x + size.x, pos.y + size.y, handle, true);
 	}
-	void DrawRota(void) const {
-		DrawRotaGraph(pos.x, pos.y, scale, rotate, handle, true);
+	void DrawRota(bool selected = false) const {
+		DrawRotaGraph(pos.x, pos.y, scale, rotate, selected ? selectedHandle : handle, true);
 	}
 
 	// 解放
@@ -45,6 +48,10 @@ struct ImageData
 		if (handle != -1) {
 			DeleteGraph(handle);
 			handle = -1;
+		}
+		if (selectedHandle != -1) {
+			DeleteGraph(selectedHandle);
+			selectedHandle = -1;
 		}
 	}
 }; 
@@ -89,6 +96,14 @@ private:
 	// タイトルロゴのデータ
 	ImageData titleLogo;
 
+	// 選択ボタンのデータ
+	ImageData GameStart;
+	ImageData Quit;
+
+	// 選んでいるボタン
+	enum class SELECT { GameStart, Quit };
+	SELECT select = SELECT::GameStart;
+
 	// ホログラムシェーダー
 	HologramImageShader hologramImageShader;
 	HologramShader hologramShader;
@@ -98,6 +113,18 @@ private:
 
 	// モデルのアニメーション管理
 	AnimationController* anime;
+
+	// ここからはパラメーター(Data/Parameter/Title/Init.csv)から読み込む値
+	// モデルのアニメーション速度
+	float animeSpeed = 0.0f;
+	// モデルを回す速さ(度/フレーム)
+	float rotatePower = 0.0f;
+	// モデルを映すカメラの位置と注視点
+	Vector3 cameraPos;
+	Vector3 cameraTarget;
+	// モデルを映すカメラの描画範囲
+	float cameraNear = 0.0f;
+	float cameraFar = 0.0f;
 
 #pragma endregion
 
