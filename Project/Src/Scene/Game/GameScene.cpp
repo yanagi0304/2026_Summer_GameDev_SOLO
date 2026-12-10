@@ -27,6 +27,7 @@
 #include "../../Object/Stage/Building/Building.h"
 #include "../../Object/Stage/StageTutrial/StageTutrial.h"
 #include "../../Object/Enemy/Enemy.h"
+#include "../../Object/Radar/Radar.h"
 #include "../../Manager/Collision/CurrentCollisionManager.h"
 
 #include "../../Object/Common/CuttableActor/CuttableActor.h"
@@ -77,6 +78,17 @@ void GameScene::SubPostLoad(void)
 			out.push_back({ enemy->GetId(), enemy->GetPos() + Vector3(0.0f, LOCK_AIM_HEIGHT, 0.0f) });
 		}
 	});
+
+	// ÉåÅ[É_Å[(ì|ÇÍÇΩìGÇ∆ÅAê∂ê¨ââèoíÜÇÃìGÇÕâfÇ≥Ç»Ç¢)
+	AddActor(new Radar(&operatorObject->GetTrans().pos, [this](std::vector<RadarTarget>& out) {
+		if (!enemyManager) { return; }
+
+		for (const Enemy* enemy : enemyManager->GetEnemies()) {
+			if (enemy->IsDefeated() || enemy->IsSpawning()) { continue; }
+
+			out.push_back({ enemy->GetPos(), enemy->GetTrionRate() });
+		}
+	}));
 
 	//int debugObjNum = 50;
 	//float debugObjSpace = 10.0f;
@@ -236,7 +248,6 @@ void GameScene::SubUiDraw(void)
 			}
 			DrawString(0, 260, buffer, 0xffffff);
 		}	}
-	DrawStringToHandle(0, 0, "ÉQÅ[ÉÄ", 0xffffff, Font::GetIns().GetFont(FontKinds::Marumiya40));
 }
 
 void GameScene::CreateCamera(void)

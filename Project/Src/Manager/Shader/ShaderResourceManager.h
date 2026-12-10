@@ -302,6 +302,12 @@ private:
 			"HologramImagePS"
 		},
 
+		// ÉåÅ[É_Å[
+		{
+			PIXEL_SHADER_TYPE::Radar,
+			"RadarPS"
+		},
+
 		#pragma endregion
 
 	};

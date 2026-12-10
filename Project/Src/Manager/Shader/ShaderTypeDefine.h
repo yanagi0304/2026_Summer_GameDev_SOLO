@@ -101,6 +101,9 @@ enum class PIXEL_SHADER_TYPE
     // ホログラム(画像)
     HologramImage,
 
+    // レーダー
+    Radar,
+
 #pragma endregion
 
 };

@@ -111,6 +111,9 @@ public:
 	// 現在位置
 	Vector3 GetPos(void)const { return trans.pos; }
 
+	// 残りのトリオンの割合(レーダーの表示に使う)
+	float GetTrionRate(void)const { return GetTrionRatio(); }
+
 	// 敵ごとの通し番号(ロックオン先を覚えるのに使う)
 	int GetId(void)const { return id; }
 

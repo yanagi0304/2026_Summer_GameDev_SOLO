@@ -237,6 +237,7 @@ $(ProjectDir)Lib\Enet;</AdditionalLibraryDirectories>
     <ClCompile Include="Src\Object\Mannequin\Mannequin.cpp" />
     <ClCompile Include="Src\Object\Stage\StageTutrial\StageTutrial.cpp" />
     <ClCompile Include="Src\Object\Stage\Building\Building.cpp" />
+    <ClCompile Include="Src\Object\Radar\Radar.cpp" />
     <ClCompile Include="Src\Object\TriggerUI\TriggerUI.cpp" />
     <ClCompile Include="Src\Object\Weapon\Asteroid\Asteroid.cpp" />
     <ClCompile Include="Src\Object\Weapon\Grasshopper\Grasshopper.cpp" />
@@ -383,6 +384,7 @@ $(ProjectDir)Lib\Enet;</AdditionalLibraryDirectories>
     <ClInclude Include="Src\Object\Mannequin\Mannequin.h" />
     <ClInclude Include="Src\Object\Stage\StageTutrial\StageTutrial.h" />
     <ClInclude Include="Src\Object\Stage\Building\Building.h" />
+    <ClInclude Include="Src\Object\Radar\Radar.h" />
     <ClInclude Include="Src\Object\TriggerUI\TriggerUI.h" />
     <ClInclude Include="Src\Object\Weapon\Asteroid\Asteroid.h" />
     <ClInclude Include="Src\Object\Weapon\Grasshopper\Grasshopper.h" />
@@ -576,6 +578,10 @@ $(ProjectDir)Lib\Enet;</AdditionalLibraryDirectories>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
     </FxCompile>
     <FxCompile Include="Src\Shader\Hologram\HologramModelPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Src\Shader\Radar\RadarPS.hlsl">
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
     </FxCompile>

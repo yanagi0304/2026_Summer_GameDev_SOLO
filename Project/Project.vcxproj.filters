@@ -58,6 +58,7 @@
     <ClCompile Include="Src\Scene\Common\PostEffect\CRTPostEffect\CRTPostEffect.cpp" />
     <ClCompile Include="Src\Scene\Common\PostEffect\FocusLinesPostEffect\FocusLinesPostEffect.cpp" />
     <ClCompile Include="Src\Object\Jazz\Jazz.cpp" />
+    <ClCompile Include="Src\Object\Radar\Radar.cpp" />
     <ClCompile Include="Src\Object\TriggerUI\TriggerUI.cpp" />
     <ClCompile Include="Src\Object\Weapon\Asteroid\Asteroid.cpp" />
     <ClCompile Include="Src\Object\Weapon\Grasshopper\Grasshopper.cpp" />
@@ -205,6 +206,7 @@
     <ClInclude Include="Src\Scene\Common\PostEffect\CRTPostEffect\CRTPostEffect.h" />
     <ClInclude Include="Src\Scene\Common\PostEffect\FocusLinesPostEffect\FocusLinesPostEffect.h" />
     <ClInclude Include="Src\Object\Jazz\Jazz.h" />
+    <ClInclude Include="Src\Object\Radar\Radar.h" />
     <ClInclude Include="Src\Object\TriggerUI\TriggerUI.h" />
     <ClInclude Include="Src\Object\Common\AnimationController\CharacterAnimeTypeDefine.h" />
     <ClInclude Include="Src\Object\Weapon\Asteroid\Asteroid.h" />
@@ -323,6 +325,7 @@
     <FxCompile Include="Src\Shader\PostEffect\WavePS.hlsl" />
     <FxCompile Include="Src\Shader\RimLight\RimLightPS.hlsl" />
     <FxCompile Include="Src\Shader\Hologram\HologramModelPS.hlsl" />
+    <FxCompile Include="Src\Shader\Radar\RadarPS.hlsl" />
     <FxCompile Include="Src\Shader\Hologram\HologramImagePS.hlsl" />
     <FxCompile Include="Src\Shader\Hologram\HologramVS_1Frame.hlsl" />
     <FxCompile Include="Src\Shader\Hologram\HologramVS_4Frame.hlsl" />
