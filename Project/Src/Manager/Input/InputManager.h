@@ -150,7 +150,14 @@ public:
 	struct KEY_INFO { bool prev = false, now = false, up = false, down = false; };
 
 	// キーの状態取得
-	const KEY_INFO GetInfo(KEY_TYPE k) { return keyInfo[(int)k]; }
+	const KEY_INFO GetInfo(KEY_TYPE k) {
+		// プレイヤー操作の禁止中は、押されていないものとして扱う
+		if (playerLocked && k >= KEY_TYPE::PlayerMoveFront && k <= KEY_TYPE::PlayerDebug) { return KEY_INFO(); }
+		return keyInfo[(int)k];
+	}
+
+	// プレイヤー操作だけを禁止する(会話中など。カメラとシステム操作は効く)
+	void SetPlayerLocked(bool locked) { playerLocked = locked; }
 
 	// コントローラーが接続されているかどうか（true = 接続されている、false = 接続されていない）
 	bool GetControllerConnect(void) const;
@@ -200,6 +207,9 @@ private:
 
 	// キーに関する更新
 	void KeyUpdate(void);
+
+	// プレイヤー操作を禁止しているか
+	bool playerLocked = false;
 
 	// キーの情報
 	KEY_INFO keyInfo[(int)KEY_TYPE::Max];

@@ -68,6 +68,19 @@ void TitleScene::SubPostLoad(void)
 	GameStart.pos = parameter.GetParameterToVector2I(PARAMETER_FILE, "GameStartPos");
 	GameStart.scale = parameter.GetParameter(PARAMETER_FILE, "GameStartScale");
 
+	// チュートリアルボタン(位置と大きさは、パラメーターが無ければ上下のボタンに合わせる)
+	Tutorial.Load("Data/Image/Title/Tutorial_normal.png");
+	Tutorial.LoadSelected("Data/Image/Title/Tutorial_selected.png");
+	if (parameter.IsParameterExist(PARAMETER_FILE, "TutorialPos")) {
+		Tutorial.pos = parameter.GetParameterToVector2I(PARAMETER_FILE, "TutorialPos");
+	}
+	else {
+		const Vector2I quitPos = parameter.GetParameterToVector2I(PARAMETER_FILE, "QuitPos");
+		Tutorial.pos = Vector2I((GameStart.pos.x + quitPos.x) / 2, (GameStart.pos.y + quitPos.y) / 2);
+	}
+	Tutorial.scale = parameter.IsParameterExist(PARAMETER_FILE, "TutorialScale")
+		? parameter.GetParameter(PARAMETER_FILE, "TutorialScale") : GameStart.scale;
+
 	// 終了ボタン
 	Quit.Load("Data/Image/Title/Quit_normal.png");
 	Quit.LoadSelected("Data/Image/Title/Quit_selected.png");
@@ -118,14 +131,17 @@ void TitleScene::SubPostUpdate(void)
 		App::GetIns().GameEnd();
 	}
 
-	// ボタンの選択(2つなので、上下どちらでも切り替える)
-	if (Input::GetIns().GetInfo(KEY_TYPE::Up).down || Input::GetIns().GetInfo(KEY_TYPE::Down).down) {
-		select = (select == SELECT::GameStart) ? SELECT::Quit : SELECT::GameStart;
-	}
+	// ボタンの選択(端まで行ったら反対側へ回る)
+	const int selectMax = static_cast<int>(SELECT::Max);
+	int move = 0;
+	if (Input::GetIns().GetInfo(KEY_TYPE::Up).down) { move--; }
+	if (Input::GetIns().GetInfo(KEY_TYPE::Down).down) { move++; }
+	select = static_cast<SELECT>((static_cast<int>(select) + move + selectMax) % selectMax);
 
 	// 決定
 	if (Input::GetIns().GetInfo(KEY_TYPE::Enter).down) {
 		if (select == SELECT::GameStart) { SceneManager::GetIns().ChangeSceneFade(SCENE_ID::Game); }
+		else if (select == SELECT::Tutorial) { SceneManager::GetIns().ChangeSceneFade(SCENE_ID::Tutorial); }
 		else { App::GetIns().GameEnd(); }
 	}
 
@@ -152,6 +168,7 @@ void TitleScene::SubUiDraw(void)
 	titleLogo.DrawRota();
 	// 選択ボタンの描画
 	GameStart.DrawRota(select == SELECT::GameStart);
+	Tutorial.DrawRota(select == SELECT::Tutorial);
 	Quit.DrawRota(select == SELECT::Quit);
 
 	SetCameraNearFar(cameraNear, cameraFar);
@@ -171,6 +188,7 @@ void TitleScene::SubPostRelease(void)
 	background.Release();
 	titleLogo.Release();
 	GameStart.Release();
+	Tutorial.Release();
 	Quit.Release();
 
 	// アニメーションの解放(モデルより先に行う)

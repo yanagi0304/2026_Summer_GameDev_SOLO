@@ -48,6 +48,7 @@ public:
 	{
 		Title,
 		Game,
+		Tutorial,
 		GameClear,
 		GameOver,
 	};

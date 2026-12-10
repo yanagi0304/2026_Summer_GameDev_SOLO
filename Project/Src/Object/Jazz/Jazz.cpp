@@ -1,5 +1,7 @@
 #include "Jazz.h"
 
+#include "../Common/CharacterBase/Trion.h"
+
 #include "../../pch.h"
 
 #include <algorithm>
@@ -367,6 +369,13 @@ void Jazz::Load(void)
 	RegisterStateTransition(STATE::GrasshopperJump, STATE::Senku);
 
 #pragma endregion
+}
+
+void Jazz::RecoverTrionIfLow(float ratio)
+{
+	if (trion->IsDead() || trion->GetRatio() >= ratio) { return; }
+
+	trion->SetTrionCurrent(trion->GetTrionMax());
 }
 
 void Jazz::OnDeath(void)

@@ -25,7 +25,7 @@
 
 #include "../../Object/Jazz/Jazz.h"
 #include "../../Object/Stage/Building/Building.h"
-#include "../../Object/Stage/StageTutrial/StageTutrial.h"
+#include "../../Object/Stage/Stage.h"
 #include "../../Object/Enemy/Enemy.h"
 #include "../../Object/Radar/Radar.h"
 #include "../../Manager/Collision/CurrentCollisionManager.h"
@@ -59,7 +59,7 @@ void GameScene::SubPostLoad(void)
 	Jazz* jazz = new Jazz();
 	operatorObject = jazz;
 	AddActor(operatorObject);
-	AddActor(new StageTutrial);
+	AddActor(new Stage("Data/Parameter/Stage/Stage/"));
 
 	// 敵の出現・ウェーブ管理(シーンのActor追加・削除を関数で渡す)
 	enemyManager = std::make_unique<EnemyManager>(
@@ -262,7 +262,7 @@ void GameScene::NavDebugInit(void)
 	const LONGLONG buildStart = GetNowHiPerformanceCount();
 
 	// ステージの範囲をグリッドの対象にする
-	StageTutrial* stage = ActorSerch<StageTutrial>(actors);
+	Stage* stage = ActorSerch<Stage>(actors);
 	if (stage == nullptr || operatorObject == nullptr) { return; }
 
 	const MV1_REF_POLYGONLIST ref = MV1GetReferenceMesh(stage->GetTrans().model, -1, TRUE, TRUE);

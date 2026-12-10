@@ -15,7 +15,7 @@ MannequinManager::MannequinManager(const Vector3& targetPos)
 void MannequinManager::Load(void)
 {
 	// 切る対象のモデル。テクスチャを貸すので、読み込んだまま残しておく
-	trans.LoadModel("Stage/bilOnly");
+	trans.LoadModel("Mannequin/mannequin");
 	MV1SetVisible(trans.model, FALSE);
 
 	// 1つのモデルに並んだ建物を、1棟ずつに分ける

@@ -14,10 +14,4 @@ public:
 
 private:
 
-    // ビルを子アクターとして作る(1棟で1アクター)
-    void CreateBuildings(void);
-
-    // ビルのモデル(ビルがテクスチャを借りるので、読み込んだまま残す)
-    int buildingModel = -1;
-
 };

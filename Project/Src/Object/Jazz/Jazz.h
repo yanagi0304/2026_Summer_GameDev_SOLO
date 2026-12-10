@@ -44,6 +44,12 @@ public:
 	// ロックオンできる対象の一覧を作る関数を設定する
 	void SetLockCandidateSource(const LockOnSystem::CollectFunc& collect) { lockOn.SetCandidateSource(collect); }
 
+	// ロックオン中の対象の番号(いなければstd::nullopt)
+	std::optional<int> GetLockTargetId(void)const { return lockOn.GetTargetId(); }
+
+	// 残りのトリオンの割合がratioを下回っていたら、最大まで回復する(チュートリアル用)
+	void RecoverTrionIfLow(float ratio);
+
 
 private:
 

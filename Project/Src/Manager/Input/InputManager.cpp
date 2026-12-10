@@ -378,6 +378,9 @@ Vector2 InputManager::GetRightStickVec(bool normalize) const
 
 Vector2 InputManager::GetLeftStickVec(bool normalize) const
 {
+	// プレイヤー操作の禁止中は、倒されていないものとして扱う
+	if (playerLocked) { return { 0.0f,0.0f }; }
+
 	XINPUT_STATE state = {};
 	if (GetJoypadXInputState(DX_INPUT_PAD1, &state) != 0) { return { 0.0f,0.0f }; }
 	short lenge = 10000;
