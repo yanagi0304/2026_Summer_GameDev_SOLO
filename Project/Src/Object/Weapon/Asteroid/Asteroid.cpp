@@ -1,6 +1,7 @@
 ﻿#include "Asteroid.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "../../Common/Collider/BoxCollider.h"
 #include "../../Common/CharacterBase/CharacterBase.h"
@@ -100,7 +101,7 @@ void Asteroid::Place(const Vector3& pos, const Vector3& scale)
 	trans.scale = scale;
 }
 
-void Asteroid::Fire(const Vector3& dir)
+void Asteroid::Fire(const Vector3& dir, int index, int count)
 {
 	// 向きが0に近いときは、いまの向きのまま飛ばす
 	if (dir.LengthSq() > 1.0e-6f) { moveDir_ = dir.Normalized(); }
@@ -114,8 +115,14 @@ void Asteroid::Fire(const Vector3& dir)
 	hitConsumed_ = false;
 	lifeLeft_ = config.lifeFrames;
 
+	// 弾ごとに速さをばらけさせる(-1～+1 の乱数を、ばらつきの幅に掛ける)
+	const float random = static_cast<float>(GetRand(2000) - 1000) / 1000.0f;
+	speedRate_ = 1.0f + random * config.speedSpread;
+
+	if (config.surround) { StartSurround(index, count); }
+
 	// 一定速度の弾は、撃った瞬間に速度を与える
-	if (config.speed > 0.0f && GetPhysicsBody() != nullptr) { GetPhysicsBody()->GiveVelocity(moveDir_ * config.speed); }
+	if (config.speed > 0.0f && GetPhysicsBody() != nullptr) { GetPhysicsBody()->GiveVelocity(moveDir_ * (config.speed * speedRate_)); }
 
 	// 飛んでいる間だけ当たり判定を有効にする
 	SetJudgeFlg(true);
@@ -192,8 +199,10 @@ void Asteroid::SubUpdate(void)
 	trail_.push_front(trans.pos);
 	if (static_cast<int>(trail_.size()) > TRAIL_MAX) { trail_.pop_back(); }
 
+	// 囲む弾は、広がってから目標へ集まる
+	if (config.surround) { UpdateSurround(); }
 	// 目標がいる追尾弾なら、目標へ向きを寄せる
-	if (targetId_.has_value() && config.getTargetPos) {
+	else if (targetId_.has_value() && config.getTargetPos) {
 
 		const std::optional<Vector3> targetPos = config.getTargetPos(targetId_.value());
 
@@ -204,8 +213,8 @@ void Asteroid::SubUpdate(void)
 	// 一定速度の弾は速度を保ち、それ以外は進行方向へ加速させる
 	PhysicsBody* body = GetPhysicsBody();
 	if (body != nullptr) {
-		if (config.speed > 0.0f) { body->SetVelocity(moveDir_ * config.speed); }
-		else { body->AddAcceleration(moveDir_ * FIRE_ACCEL); }
+		if (config.speed > 0.0f) { body->SetVelocity(moveDir_ * (config.speed * speedRate_)); }
+		else { body->AddAcceleration(moveDir_ * (FIRE_ACCEL * speedRate_)); }
 	}
 }
 
@@ -268,6 +277,80 @@ void Asteroid::Kill(void)
 	ResetMotion();
 
 	state_ = STATE::Dead;
+}
+
+void Asteroid::StartSurround(int index, int count)
+{
+	flyFrames_ = 0.0f;
+	fireDir_ = moveDir_;
+	spreadScale_ = SURROUND_SPREAD_NO_TARGET / SURROUND_SPREAD;
+
+	// ロックオン中なら、目標の方向を中心に広がる
+	if (targetId_.has_value() && config.getTargetPos) {
+
+		const std::optional<Vector3> targetPos = config.getTargetPos(targetId_.value());
+		if (targetPos.has_value()) {
+
+			const Vector3 toTarget = targetPos.value() - trans.pos;
+			if (toTarget.LengthSq() > 1.0e-6f) { fireDir_ = toTarget.Normalized(); }
+
+			// 近い目標には、曲がりきれるように広がりを弱める
+			spreadScale_ = (std::min)(1.0f, toTarget.Length() / SURROUND_FULL_DISTANCE);
+		}
+	}
+
+	// 撃つ方向から見た右と上(真上・真下に撃つ時は、右をX軸にする)
+	Vector3 right = Vector3::Yonly(1.0f).Cross(fireDir_);
+	if (right.LengthSq() < 1.0e-6f) { right = Vector3::Xonly(1.0f); }
+	right.Normalize();
+	const Vector3 up = fireDir_.Cross(right);
+
+	// 右から上を通って左まで、均等な角度に割り当てる(下は地面に当たるので使わない)
+	const float t = (count > 1) ? static_cast<float>(index) / (count - 1) : 0.5f;
+	const float angle = DX_PI_F * (0.06f + 0.88f * t);
+
+	// 手前・横・奥の3通りに分けて、前後からも囲む
+	static constexpr float DEPTH[] = { -0.3f, 0.2f, 0.7f };
+	const float depth = DEPTH[index % 3];
+
+	sideDir_ = (right * std::cos(angle) + up * std::sin(angle) + fireDir_ * depth).Normalized();
+
+	// 広がる方向へ飛び出す
+	moveDir_ = (fireDir_ + sideDir_ * (SURROUND_SPREAD * spreadScale_)).Normalized();
+}
+
+void Asteroid::UpdateSurround(void)
+{
+	// 撃った直後は、広がる方向へまっすぐ飛ぶ
+	flyFrames_ += TimeScale::Get();
+	const float turnFrames = flyFrames_ - SURROUND_SPREAD_FRAMES * spreadScale_;
+	if (turnFrames < 0.0f) { return; }
+
+	const float rate = (std::min)(SURROUND_TURN_MAX, SURROUND_TURN_START + SURROUND_TURN_ADD * turnFrames);
+
+	// 目標がいないなら、撃った方向へそろえる
+	if (!targetId_.has_value() || !config.getTargetPos) { TurnTo(fireDir_, rate); return; }
+
+	// 目標が倒れたら、そのまま直進する
+	const std::optional<Vector3> targetPos = config.getTargetPos(targetId_.value());
+	if (!targetPos.has_value()) { return; }
+
+	// 目標の横を狙う。近づくほど目標そのものを狙うので、囲むように集まる
+	const float distance = (targetPos.value() - trans.pos).Length();
+	const float offset = (std::min)(SURROUND_OFFSET_MAX, distance * SURROUND_OFFSET_RATE);
+
+	TurnTo(targetPos.value() + sideDir_ * offset - trans.pos, rate);
+}
+
+void Asteroid::TurnTo(const Vector3& dir, float rate)
+{
+	if (dir.LengthSq() < 1.0e-6f) { return; }
+
+	const float t = (std::min)(1.0f, rate * TimeScale::Get());
+	const Vector3 next = moveDir_ + (dir.Normalized() - moveDir_) * t;
+
+	// 真逆を向いた瞬間に長さが0になるときは、いまの向きのままにする
+	if (next.LengthSq() > 1.0e-6f) { moveDir_ = next.Normalized(); }
 }
 
 void Asteroid::Steer(const Vector3& targetPos)

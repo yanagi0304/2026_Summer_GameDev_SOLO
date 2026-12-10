@@ -70,6 +70,9 @@ private:
 		Ignore(table, COLLIDER_TAG::Asteroid, COLLIDER_TAG::EnemyAsteroid);
 		Ignore(table, COLLIDER_TAG::EnemyAsteroid, COLLIDER_TAG::EnemyAsteroid);
 
+		// 自分の弾は自分に当たらない(ハウンドは横に広がるので、体を通ることがある)
+		Ignore(table, COLLIDER_TAG::Asteroid, COLLIDER_TAG::Player);
+
 		// オートシールドの検知範囲は大きいので、敵の弾とだけ当たる
 		HitOnly(table, COLLIDER_TAG::AutoShild, COLLIDER_TAG::EnemyAsteroid);
 

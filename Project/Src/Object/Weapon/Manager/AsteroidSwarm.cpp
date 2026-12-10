@@ -85,7 +85,9 @@ void AsteroidSwarm::FollowFormation(const Transform& ownerTrans, const Vector3& 
 
 void AsteroidSwarm::FireAll(const Vector3& dir)
 {
-	for (Asteroid* bullet : bullets_) { bullet->Fire(dir); }
+	// 何発目かを渡して、ハウンドが弾ごとに別の方向へ広がれるようにする
+	const int count = static_cast<int>(bullets_.size());
+	for (int i = 0; i < count; i++) { bullets_[i]->Fire(dir, i, count); }
 }
 
 void AsteroidSwarm::RecallAll(void)

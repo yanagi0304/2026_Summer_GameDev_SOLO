@@ -10,6 +10,8 @@ ShooterConfig::ShooterConfig(void) :
 	trionCostKey("TrionCost"),
 	damage(0.0f),
 	speed(0.0f),
+	speedSpread(0.0f),
+	surround(false),
 	lifeFrames(0.0f),
 	contactResponse(true),
 	trailColor(0x78ffdc),
@@ -42,8 +44,11 @@ ShooterConfig ShooterConfig::MakeEnemyAsteroid(float speed, float damage)
 
 ShooterConfig ShooterConfig::MakeAsteroid(void)
 {
-	// 既定値がそのままアステロイド(直進弾)の設定
-	return ShooterConfig();
+	// 既定値がアステロイド(直進弾)の設定。速さだけ弾ごとにばらけさせる
+	ShooterConfig config;
+	config.speedSpread = 0.4f;
+
+	return config;
 }
 
 ShooterConfig ShooterConfig::MakeHound(
@@ -64,6 +69,11 @@ ShooterConfig ShooterConfig::MakeHound(
 	// ロックオン先を渡すと、追尾弾になる
 	config.getLockOnId = getLockOnId;
 	config.getTargetPos = getTargetPos;
+
+	// それぞれ別の方向へ飛び出して、目標を囲むように追尾させる
+	// (加速し続けると曲がりきれなくなるので、一定の速さで飛ばす)
+	config.surround = true;
+	config.speed = 45.0f;
 
 	return config;
 }

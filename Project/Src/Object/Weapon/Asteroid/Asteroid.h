@@ -57,7 +57,8 @@ public:
 	void Place(const Vector3& pos, const Vector3& scale);
 
 	// 発射する
-	void Fire(const Vector3& dir);
+	// index, count: 同時に撃つ count 発のうちの何発目か(囲む弾の広がる方向を決める)
+	void Fire(const Vector3& dir, int index = 0, int count = 1);
 
 	// 手元の状態に戻す
 	void Recall(void);
@@ -96,8 +97,17 @@ private:
 	// 命中して消える
 	void Kill(void);
 
+	// 囲む弾の、広がる方向を決めて向きを変える
+	void StartSurround(int index, int count);
+
+	// 囲む弾の向きを更新する
+	void UpdateSurround(void);
+
 	// 目標へ向きを寄せる
 	void Steer(const Vector3& targetPos);
+
+	// 指定した方向へ向きを寄せる(rate: 1フレームに寄せる割合)
+	void TurnTo(const Vector3& dir, float rate);
 
 private:
 
@@ -109,6 +119,29 @@ private:
 
 	// 追尾の旋回の強さ
 	static constexpr float HOMING_TURN_RATE = 0.08f;
+
+	// 囲む弾: 広がる強さ(大きいほど横へ飛び出す)
+	static constexpr float SURROUND_SPREAD = 1.5f;
+
+	// 囲む弾: 目標がいない時の広がる強さ
+	static constexpr float SURROUND_SPREAD_NO_TARGET = 0.6f;
+
+	// 囲む弾: 曲がり始めるまでのフレーム数
+	static constexpr float SURROUND_SPREAD_FRAMES = 8.0f;
+
+	// 囲む弾: 目標がこの距離より近いと、広がりを弱める
+	static constexpr float SURROUND_FULL_DISTANCE = 1000.0f;
+
+	// 囲む弾: 目標の横を狙う幅(目標までの距離に対する割合と、その最大)
+	// 近づくほど0になるので、横へ膨らんでから目標へ集まる
+	static constexpr float SURROUND_OFFSET_RATE = 0.6f;
+	static constexpr float SURROUND_OFFSET_MAX = 600.0f;
+
+	// 囲む弾: 旋回の強さの初期値・1フレームごとの増加・最大
+	// (だんだん強くして、目標の周りを回り続けないようにする)
+	static constexpr float SURROUND_TURN_START = 0.06f;
+	static constexpr float SURROUND_TURN_ADD = 0.016f;
+	static constexpr float SURROUND_TURN_MAX = 0.6f;
 
 	// 現在の状態
 	STATE state_;
@@ -127,6 +160,15 @@ private:
 
 	// 弾の設定
 	ShooterConfig config;
+
+	// この弾の速さの倍率(撃つたびに決める)
+	float speedRate_ = 1.0f;
+
+	// 囲む弾: 撃った方向 / 広がる方向 / 広がる強さ(0～1) / 撃ってからのフレーム数
+	Vector3 fireDir_;
+	Vector3 sideDir_;
+	float spreadScale_ = 1.0f;
+	float flyFrames_ = 0.0f;
 
 	// 追尾する目標の番号(発射した瞬間に決める)
 	std::optional<int> targetId_;

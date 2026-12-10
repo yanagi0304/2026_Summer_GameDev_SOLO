@@ -41,6 +41,12 @@ struct ShooterConfig
 	// 一定の速さ(1フレームの移動量)。0なら加速しながら飛ぶ
 	float speed;
 
+	// 弾ごとの速さのばらつき。0.4なら0.6～1.4倍の間でばらける。0ならそろえる
+	float speedSpread;
+
+	// 撃った直後に弾ごとに別の方向へ広がり、目標を囲むように追尾するか
+	bool surround;
+
 	// 何にも当たらなかった弾が消えるまでのフレーム数。0なら消えない
 	float lifeFrames;
 
