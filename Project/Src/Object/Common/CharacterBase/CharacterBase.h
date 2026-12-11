@@ -26,6 +26,9 @@ public:
 
 	virtual ~CharacterBase()override = default;
 
+	// 当たり判定の後の更新
+	void SendUpdate(void)override;
+
 	// ステートの取得
 	int GetState(void)const { return state; }
 

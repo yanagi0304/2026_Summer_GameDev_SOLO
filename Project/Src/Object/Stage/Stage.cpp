@@ -2,6 +2,7 @@
 #include "../Common/Collider/MeshCollider.h"
 #include "../Common/MeshSlicer/CutMeshBuilder.h"
 #include "Building/Building.h"
+#include "StageBoundary/StageBoundary.h"
 
 Stage::Stage(const std::string& parameterPath):
 	ActorBase(parameterPath)
@@ -27,10 +28,16 @@ void Stage::SubInit(void)
 {
 	trans.scale = GetParameterToVector3("Init", "Scale");
 	trans.pos = GetParameterToVector3("Init", "InitPos");
+
+	// êŠO‚É—‚¿‚È‚¢‚æ‚¤‚ÉA’[‚ÉŒ©‚¦‚È‚¢•Ç‚ğì‚é
+	trans.Attach();
+	StageBoundary::Build(this, trans.model);
 }
 
 void Stage::SubRelease(void)
 {
+	StageBoundary::Clear(this);
+
 	MV1DeleteModel(buildingModel);
 	buildingModel = -1;
 }

@@ -14,6 +14,8 @@
 #include "../Collider/CapsuleCollider.h"
 
 #include "../MotionController/MotionControllerBase.h"
+
+#include "../../Stage/StageBoundary/StageBoundary.h"
 #include "../../../Manager/TimeScale/TimeScale.h"
 #include "../../../Manager/Collision/CurrentCollisionManager.h"
 
@@ -88,6 +90,15 @@ void CharacterBase::BaseUpdate(void)
 		anime->Update();
 		trans.animationOffset = anime->GetPositionCorrection();
 	}
+}
+
+void CharacterBase::SendUpdate(void)
+{
+	// ステージの端の見えない壁から出ないようにする
+	PhysicsBody* body = GetPhysicsBody();
+	Vector3 velocity = (body != nullptr) ? body->GetVelocity() : Vector3();
+
+	if (StageBoundary::Clamp(trans.pos, velocity) && body != nullptr) { body->SetVelocity(velocity); }
 }
 
 void CharacterBase::BaseRelease(void)
