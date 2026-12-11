@@ -1,5 +1,8 @@
 #include "GameScene.h"
 
+#include <algorithm>
+#include <cstring>
+
 #include "../../Utility/Utility.h"
 
 #include "../../Application/Application.h"
@@ -43,6 +46,25 @@ namespace
 
 	// 敵の足元から、ロックオンで狙う点までの高さ(cm)
 	constexpr float LOCK_AIM_HEIGHT = 120.0f;
+
+	// 目的の文章
+	const char* const OBJECTIVE_TEXT = "敵をすべて倒せ！";
+
+	// 開始時に目的を大きく出すフレーム(出始め / 消え終わり)と、出る時・消える時にかけるフレーム
+	constexpr int OBJECTIVE_START = 30;
+	constexpr int OBJECTIVE_END = 210;
+	constexpr int OBJECTIVE_FADE = 20;
+
+	// 開始時の目的を出す帯の、上端と高さ
+	constexpr int OBJECTIVE_BAND_Y = 220;
+	constexpr int OBJECTIVE_BAND_H = 180;
+
+	// 横の中央に文字を描く
+	void DrawCenterString(int y, const char* text, unsigned int color, int font)
+	{
+		const int width = GetDrawStringWidthToHandle(text, static_cast<int>(std::strlen(text)), font);
+		DrawStringToHandle(App::SCREEN_SIZE_X_HALF - width / 2, y, text, color, font);
+	}
 }
 
 GameScene::GameScene() : SceneBase()
@@ -118,6 +140,7 @@ void GameScene::SubPostInit(void)
 
 void GameScene::SubPostUpdate(void)
 {
+	if (objectiveFrame <= OBJECTIVE_END + OBJECTIVE_FADE) { objectiveFrame++; }
 
 	NavDebugUpdate();
 
@@ -160,8 +183,63 @@ void GameScene::SubPostDraw(void)
 	NavDebugDraw();
 }
 
+void GameScene::DrawObjective(void)const
+{
+	if (!enemyManager) { return; }
+
+	const WaveController& wave = enemyManager->GetWave();
+
+	// 開始時: 中央に大きく出す
+	if (objectiveFrame < OBJECTIVE_END) {
+		if (objectiveFrame < OBJECTIVE_START) { return; }
+
+		// 出る時と消える時は、だんだん透明にする
+		const int edge = (std::min)(objectiveFrame - OBJECTIVE_START, OBJECTIVE_END - objectiveFrame);
+		const float rate = (std::min)(1.0f, static_cast<float>(edge) / OBJECTIVE_FADE);
+
+		SetDrawBlendMode(DX_BLENDMODE_ALPHA, static_cast<int>(160 * rate));
+		DrawBox(0, OBJECTIVE_BAND_Y, App::SCREEN_SIZE_X, OBJECTIVE_BAND_Y + OBJECTIVE_BAND_H, 0x000000, TRUE);
+
+		SetDrawBlendMode(DX_BLENDMODE_ALPHA, static_cast<int>(255 * rate));
+		DrawCenterString(OBJECTIVE_BAND_Y + 25, OBJECTIVE_TEXT, 0xffffff, Font::GetIns().GetFont(FontKinds::Marumiya80));
+
+		char text[64];
+		snprintf(text, sizeof(text), "全%dウェーブ", wave.GetWaveTotal());
+		DrawCenterString(OBJECTIVE_BAND_Y + 120, text, 0x60b8ff, Font::GetIns().GetFont(FontKinds::Marumiya40));
+
+		SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
+		return;
+	}
+
+	// 全員倒したら、もう出さない
+	if (wave.IsFinished()) { return; }
+
+	// その後: 画面の上に小さく出し続ける
+	const float rate = (std::min)(1.0f, static_cast<float>(objectiveFrame - OBJECTIVE_END) / OBJECTIVE_FADE);
+	constexpr int WIDTH_HALF = 230;
+
+	SetDrawBlendMode(DX_BLENDMODE_ALPHA, static_cast<int>(130 * rate));
+	DrawBox(App::SCREEN_SIZE_X_HALF - WIDTH_HALF, 15, App::SCREEN_SIZE_X_HALF + WIDTH_HALF, 95, 0x000000, TRUE);
+
+	SetDrawBlendMode(DX_BLENDMODE_ALPHA, static_cast<int>(255 * rate));
+	DrawCenterString(20, OBJECTIVE_TEXT, 0xffffff, Font::GetIns().GetFont(FontKinds::Marumiya40));
+
+	char text[64];
+	if (wave.GetPhase() == WaveController::Phase::Resting) { snprintf(text, sizeof(text), "まもなく次の敵が来る"); }
+	else {
+		// 残りの数は、これから出てくる敵も含める
+		snprintf(text, sizeof(text), "ウェーブ %d / %d　残り %d体",
+			wave.GetWaveNumber(), wave.GetWaveTotal(), enemyManager->GetAliveCount() + wave.GetRemainingToSpawn());
+	}
+	DrawCenterString(67, text, 0x60b8ff, Font::GetIns().GetFont(FontKinds::Default20));
+
+	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
+}
+
 void GameScene::SubUiDraw(void)
 {
+	DrawObjective();
+
 	if (navShow)
 	{
 		DrawFormatString(0, 60, 0xffffff, "[F3] NavDebug: red=blocked cell / cyan=enemy path / green line=enemy sees you");

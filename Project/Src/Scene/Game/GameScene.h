@@ -42,6 +42,12 @@ private:
 
 	void CreateCamera(void)override;
 
+	// 目的の表示(開始時は中央に大きく、その後は画面の上に小さく出す)
+	void DrawObjective(void)const;
+
+	// ゲームが始まってからのフレーム数(目的の表示に使う)
+	int objectiveFrame = 0;
+
 	//操縦オブジェ
 	ActorBase* operatorObject;
 
