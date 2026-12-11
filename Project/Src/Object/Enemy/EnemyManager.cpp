@@ -320,14 +320,15 @@ void EnemyManager::Spawn(const Vector3& pos)
 
 	Enemy::Combat combat;
 	combat.swordModel = swordModel;
+	combat.type = Enemy::TYPE::Duel;
 	if (shootersLeft > 0)
 	{
 		combat.type = Enemy::TYPE::Shooter;
 		--shootersLeft;
 	}
 
-	// 射撃型には、あらかじめ作った弾を貸す(返す時は、印を付けるだけにする)
-	if (combat.type == Enemy::TYPE::Shooter)
+	// 弾を撃つ敵には、あらかじめ作った弾を貸す(返す時は、印を付けるだけにする)
+	if (combat.type != Enemy::TYPE::Melee)
 	{
 		const std::shared_ptr<BulletSet> set = AcquireBulletSet();
 

@@ -33,6 +33,9 @@ public:
 		// 目標にこれ以上近づかない距離(攻撃実装までの仮の値)
 		float stopDistance = 150.0f;
 
+		// 止まった後、目標がこれより離れたらまた歩き出す(境目で歩く・止まるを繰り返さないように)
+		float restartDistance = 200.0f;
+
 		// 周りの敵から離れる力の強さ(進行方向を1とした時の比率)
 		float separationWeight = 1.0f;
 	};
@@ -45,7 +48,8 @@ public:
 		std::function<Vector3(void)> getGoal,
 		std::function<bool(void)> shouldChase,
 		std::function<Vector3(void)> getSeparation,
-		std::function<void(void)> playAnimeWalk
+		std::function<void(void)> playAnimeWalk,
+		std::function<void(void)> playAnimeIdle
 	);
 
 	// 未処理の探索依頼を取り消す(消えた後に結果が届かないようにする)
@@ -82,6 +86,13 @@ private:
 	const std::function<bool(void)> shouldChase;
 	const std::function<Vector3(void)> getSeparation;
 	const std::function<void(void)> playAnimeWalk;
+	const std::function<void(void)> playAnimeIdle;
+
+	// 歩くアニメーションを再生しているか(止まっている間は待機にする)
+	bool walking;
+
+	// 歩く・止まるに合わせて、アニメーションを切り替える
+	void SetWalking(bool value);
 
 	// 現在の経路と、次に向かう点の番号
 	std::vector<PathPoint> path;

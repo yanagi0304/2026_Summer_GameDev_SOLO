@@ -47,6 +47,7 @@ public:
 
 		std::function<void(void)> playAnimeRun;
 		std::function<void(void)> playAnimeAir;
+		std::function<void(void)> playAnimeIdle;
 	};
 
 	EnemyAirState(const Params& params, GroundMotionController& motion, const Callbacks& callbacks);
@@ -90,6 +91,10 @@ private:
 	// 目標への水平な向き
 	Vector3 goalDir;
 
-	// 空中のアニメーションを再生しているか
-	bool airAnime;
+	// 再生しているアニメーション
+	enum class ANIME { None, Run, Air, Idle };
+	ANIME anime;
+
+	// アニメーションを切り替える
+	void PlayAnime(ANIME next);
 };

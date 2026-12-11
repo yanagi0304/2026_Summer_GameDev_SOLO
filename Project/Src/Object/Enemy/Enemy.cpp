@@ -69,6 +69,19 @@ namespace
 	constexpr int REACT_FRAMES_MIN = 25;
 	constexpr int REACT_FRAMES_RANGE = 20;
 
+	// 1対1用の敵が弾を撃つ距離(これより近ければ、撃たずに斬りに行く / これより遠ければ、近づく)
+	constexpr float DUEL_SHOOT_MIN = 700.0f;
+	constexpr float DUEL_SHOOT_MAX = 5000.0f;
+
+	// ずっと追い続ける敵の、視界の距離(上の撃つ距離より長くする)
+	constexpr float ALWAYS_TRACK_SIGHT = 6000.0f;
+
+	// 1対1用の敵が、出現してから撃つまで / 撃ってから次に撃つまで(フレーム。最小と、ばらつきの幅)
+	// (撃つ時に前の弾は消えるので、弾の寿命(180フレーム)より短くしない)
+	constexpr float DUEL_SHOOT_START = 90.0f;
+	constexpr int DUEL_SHOOT_COOLDOWN_MIN = 180;
+	constexpr int DUEL_SHOOT_COOLDOWN_RANGE = 120;
+
 	// 旋空1回で受けるダメージ(弧月と弾のダメージは、攻撃する側が持つ。トリオンは100)
 	constexpr float SENKU_DAMAGE = 30.0f;
 
@@ -97,6 +110,7 @@ Enemy::Enemy(const NavContext& nav, const Vector3* targetPos, const Vector3& spa
 	kogetsu(nullptr),
 	shooter(nullptr),
 	attackCooldown(0.0f),
+	shootCooldown(DUEL_SHOOT_START),
 
 	spawnEffect(nullptr),
 	spawnFrame(0.0f)
@@ -168,7 +182,7 @@ void Enemy::Load(void)
 	);
 
 	// 攻撃判定(キャラの前方に出す球)。弧月のコライダーはメッシュカット専用なので、判定には使わない
-	if (combat.type == TYPE::Melee)
+	if (combat.type != TYPE::Shooter)
 	{
 		CreateAttackCollider(COLLIDER_TAG::EnemyAttack, COLLIDER_TAG::Player, ATTACK_RADIUS, ATTACK_OFFSET, ATTACK_DAMAGE);
 	}
@@ -197,7 +211,8 @@ void Enemy::Load(void)
 		[this]() { return GetChaseGoal(); },
 		[this]() { return ShouldChase(); },
 		[this]() { return ComputeSeparation(); },
-		[this]() { AnimePlay(CHARACTER_ANIME::RUN); }
+		[this]() { AnimePlay(CHARACTER_ANIME::RUN); },
+		[this]() { AnimePlay(CHARACTER_ANIME::IDLE); }
 	);
 	AddState(STATE::Chase, chaseState);
 
@@ -227,6 +242,7 @@ void Enemy::Load(void)
 	air.hop = [this](const Vector3& tilt) { Hop(tilt); };
 	air.onFinished = [this]() { ChangeState(ShouldChase() ? STATE::Chase : STATE::Idle); };
 	air.playAnimeRun = [this]() { AnimePlay(CHARACTER_ANIME::RUN); };
+	air.playAnimeIdle = [this]() { AnimePlay(CHARACTER_ANIME::IDLE); };
 	air.playAnimeAir = [this]() { AnimePlay(CHARACTER_ANIME::JUMPING); };
 	AddState(STATE::Air, new EnemyAirState(EnemyAirState::Params(), *motion, air));
 
@@ -259,6 +275,9 @@ void Enemy::Load(void)
 			ChangeState(ShouldChase() ? STATE::Chase : STATE::Idle);
 		};
 		AddState(STATE::Attack, new EnemyAttackState(EnemyAttackState::Params(), *motion, attack));
+
+		// 1対1用の敵は、弾も撃つ
+		if (combat.type == TYPE::Duel) { SetupShootAttack(*motion); }
 	}
 
 	// 「待機」->「追跡」(追跡する理由ができたら)
@@ -271,6 +290,12 @@ void Enemy::Load(void)
 	// 目標が屋上や空中にいたら、跳んで追う(地上に戻ったら、状態の中から追跡へ移る)
 	RegisterStateTransition(STATE::Chase, STATE::Air);
 	RegisterStateTransition(STATE::Air, STATE::Attack);
+	// 離れていたら弾を撃つ(撃ち終わったら、状態の中から追跡へ移る)
+	if (combat.type == TYPE::Duel)
+	{
+		RegisterStateTransition(STATE::Chase, STATE::Shoot);
+		RegisterStateTransition(STATE::Air, STATE::Shoot);
+	}
 
 #pragma endregion
 }
@@ -322,6 +347,10 @@ void Enemy::SubUpdate(void)
 	}
 
 	if (attackCooldown > 0.0f) { attackCooldown -= TimeScale::Get(); }
+	if (shootCooldown > 0.0f) { shootCooldown -= TimeScale::Get(); }
+
+	// 弾を撃っている間は、弧月を腰に付ける
+	if (kogetsu != nullptr) { kogetsu->SetSheathed(GetState() == static_cast<int>(STATE::Shoot)); }
 
 	// 生成演出を進める。終わったら通常の描画に切り替えて、武器を出す
 	if (spawnEffect != nullptr)
@@ -372,8 +401,8 @@ void Enemy::UpdatePerception(void)
 		const Vector3 toTarget = aim - eye;
 
 		// 1) 距離(追跡中は少し遠くまで見える)
-		const bool chasing = IsChasing() || GetState() == static_cast<int>(STATE::Attack);
-		const float range = SIGHT_RANGE * (chasing ? CHASE_SIGHT_RANGE_RATE : 1.0f);
+		const bool chasing = IsChasing() || GetState() == static_cast<int>(STATE::Attack) || GetState() == static_cast<int>(STATE::Shoot);
+		const float range = ALWAYS_TRACK ? ALWAYS_TRACK_SIGHT : SIGHT_RANGE * (chasing ? CHASE_SIGHT_RANGE_RATE : 1.0f);
 		bool inSight = toTarget.LengthSq() <= range * range;
 
 		// 2) 視野角(追跡中は全方位)
@@ -482,7 +511,32 @@ void Enemy::SetupShootAttack(GroundMotionController& motion)
 		ChangeState(ShouldChase() ? STATE::Chase : STATE::Idle);
 	};
 
-	AddState(STATE::Attack, new EnemyShootState(params, motion, shoot));
+	if (combat.type != TYPE::Duel)
+	{
+		AddState(STATE::Attack, new EnemyShootState(params, motion, shoot));
+		return;
+	}
+
+	// 1対1用の敵は、1回撃つごとに追跡へ戻る
+	shoot.canStart = [this]() { return CanStartShoot(); };
+	shoot.canContinue = [this]() { return canSeeTarget && shooter->GetShooterState() != SHOOTER_STATE::Fire; };
+	shoot.onFinished = [this]()
+	{
+		shootCooldown = static_cast<float>(DUEL_SHOOT_COOLDOWN_MIN + GetRand(DUEL_SHOOT_COOLDOWN_RANGE));
+		ChangeState(ShouldChase() ? STATE::Chase : STATE::Idle);
+	};
+	AddState(STATE::Shoot, new EnemyShootState(params, motion, shoot));
+}
+
+bool Enemy::CanStartShoot(void)const
+{
+	if (shootCooldown > 0.0f || !IsTargetShootable(DUEL_SHOOT_MAX)) { return false; }
+
+	// 近ければ斬りに行く
+	if (IsTargetShootable(DUEL_SHOOT_MIN)) { return false; }
+
+	// 立ち止まって撃つので、空中では撃たない
+	return IsGroundedLoose() || GetGroundFlag();
 }
 
 bool Enemy::IsTargetShootable(float range)const

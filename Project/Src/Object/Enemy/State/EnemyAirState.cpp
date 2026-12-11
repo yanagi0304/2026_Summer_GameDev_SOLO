@@ -47,7 +47,7 @@ EnemyAirState::EnemyAirState(const Params& params, GroundMotionController& motio
 	sideSign(1.0f),
 	sideDir(),
 	goalDir(),
-	airAnime(false)
+	anime(ANIME::None)
 {
 }
 
@@ -65,8 +65,7 @@ void EnemyAirState::Enter(void)
 	failCount = 0;
 	sideTimer = 0.0f;
 
-	airAnime = false;
-	callbacks.playAnimeRun();
+	anime = ANIME::None;
 }
 
 void EnemyAirState::Update(void)
@@ -88,16 +87,14 @@ void EnemyAirState::Update(void)
 
 	// 少し浮いただけでは空中の動きにしない
 	const bool air = !grounded && std::abs(callbacks.getVelocity().y) > 5.0f;
-	if (air != airAnime)
-	{
-		airAnime = air;
-		if (air) { callbacks.playAnimeAir(); }
-		else { callbacks.playAnimeRun(); }
-	}
 
 	const Vector3 toGoal = callbacks.getGoal() - callbacks.getPos();
 	const Vector3 flat(toGoal.x, 0.0f, toGoal.z);
 	const float distance = flat.Length();
+
+	// 目標のそばで止まっている間は、待機のアニメーションにする
+	if (air) { PlayAnime(ANIME::Air); }
+	else { PlayAnime(distance > params.stopDistance ? ANIME::Run : ANIME::Idle); }
 
 	Vector3 dir = (distance > 1.0f) ? flat / distance : Vector3();
 
@@ -109,6 +106,16 @@ void EnemyAirState::Update(void)
 
 	if (grounded) { UpdateGround(dir, distance, toGoal.y, wall); }
 	else { UpdateAir(dir, distance, toGoal.y, wall); }
+}
+
+void EnemyAirState::PlayAnime(ANIME next)
+{
+	if (anime == next) { return; }
+
+	anime = next;
+	if (next == ANIME::Air) { callbacks.playAnimeAir(); }
+	else if (next == ANIME::Run) { callbacks.playAnimeRun(); }
+	else { callbacks.playAnimeIdle(); }
 }
 
 void EnemyAirState::UpdateGround(const Vector3& dir, float distance, float rise, bool wall)

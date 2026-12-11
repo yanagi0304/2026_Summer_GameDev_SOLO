@@ -34,6 +34,7 @@ public:
 	{
 		Melee,		// 近接型(弧月で斬る)
 		Shooter,	// 射撃型(離れた所から弾を撃つ)
+		Duel,		// 1対1用(離れたら弾を撃ち、近づいたら弧月で斬る)
 	};
 
 	// 敵のパラメーターのフォルダ
@@ -142,6 +143,9 @@ private:
 
 		Attack,
 
+		// 射撃(1対1用の敵だけが使う)
+		Shoot,
+
 		Max
 	};
 
@@ -218,10 +222,13 @@ private:
 	// 目標が見えていて、指定の距離以内か(射撃型が使う)
 	bool IsTargetShootable(float range)const;
 
+	// 弾を撃ち始めてよいか(1対1用の敵が使う)
+	bool CanStartShoot(void)const;
+
 	// 弾を撃つ向き(目標がいなければ nullopt)
 	std::optional<Vector3> GetShootDirection(void)const;
 
-	// 射撃型の攻撃状態を作る
+	// 射撃の状態を作る
 	void SetupShootAttack(GroundMotionController& motion);
 
 	// 近くにいる他の敵から離れる向き(長さ0?1)
@@ -304,6 +311,9 @@ private:
 
 	// 次に攻撃できるまでの残りフレーム
 	float attackCooldown;
+
+	// 次に弾を撃てるまでの残りフレーム(1対1用の敵が使う)
+	float shootCooldown;
 
 
 	// 生成演出
