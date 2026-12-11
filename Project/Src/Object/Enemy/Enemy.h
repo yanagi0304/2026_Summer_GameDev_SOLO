@@ -20,6 +20,7 @@ class Asteroid;
 class ShooterManager;
 class Grasshopper;
 class AutoShield;
+class Senku;
 
 // 敵
 // 目標(プレイヤー)を視界に入れたら、経路探索しながら追いかける
@@ -154,6 +155,9 @@ private:
 		// ハウンド(1対1用の敵だけが使う)
 		Hound,
 
+		// 旋空(1対1用の敵だけが使う)
+		SenkuSlash,
+
 		Max
 	};
 
@@ -241,6 +245,18 @@ private:
 
 	// 跳びながら撃つ処理
 	void UpdateAirShoot(void);
+
+	// 旋空の状態を作る
+	void SetupSenku(GroundMotionController& motion);
+
+	// 旋空を撃ち始めてよいか(ビルごと斬れるので、見えていない目標にも撃てる)
+	bool CanStartSenku(void)const;
+
+	// 旋空を飛ばす
+	void FireSenku(void);
+
+	// 体の色を、状態に合わせて変える
+	void UpdateTint(void);
 
 	// シールドを使うかどうかを切り替える
 	void UpdateShield(void);
@@ -338,6 +354,15 @@ private:
 	// ハウンド(1対1用の敵だけ) / 次に撃つのはハウンドか
 	ShooterManager* hound = nullptr;
 	bool nextIsHound = false;
+
+	// 旋空(1対1用の敵だけ) / 次に撃てるまでの残りフレーム / 構えている最中か
+	Senku* senku = nullptr;
+	float senkuCooldown = 0.0f;
+	bool senkuCharging = false;
+
+	// 体の色(変わった時だけ設定する)
+	enum class TINT { Normal, Charge, Hit };
+	TINT tint = TINT::Normal;
 
 	// オートシールド(1対1用の敵だけ) / 使っているか / 板を出している最中か / 次に使えるまでの残りフレーム
 	AutoShield* autoShield = nullptr;

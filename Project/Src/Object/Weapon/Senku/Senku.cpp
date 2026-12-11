@@ -14,8 +14,9 @@
 
 #include "../../../Application/Application.h"
 
-Senku::Senku(const Transform& ownerTrans, const DecreaseTrionFunc& decreaseTrion)
+Senku::Senku(const Transform& ownerTrans, const DecreaseTrionFunc& decreaseTrion, COLLIDER_TAG tag)
 	:WeaponBase(ownerTrans, "Data/Parameter/Weapon/Grasshopper/", decreaseTrion),
+	tag(tag),
 	cutId(-1)
 {
 }
@@ -24,7 +25,7 @@ void Senku::Load(void)
 {
 #pragma region コライダーの設定
 
-	AddCollider(new BoxCollider(COLLIDER_TAG::Senku, Vector3(700.0f, 5.0f, 5.0f)));
+	AddCollider(new BoxCollider(tag, Vector3(700.0f, 5.0f, 5.0f)));
 
 	// 物理ボディで飛ばす（重力はEnablePhysicsの時点で切れている）
 	EnablePhysics();

@@ -212,6 +212,9 @@ private:
 	// ベイルアウト演出(子アクター)
 	BailOut* bailOut = nullptr;
 
+	// 最後に当たった敵の旋空の番号(同じ一振りで何度も当たらないように)
+	int lastEnemySenkuId = -1;
+
 	// ベイルアウト中か / 始まってからの経過フレーム
 	bool bailingOut = false;
 	float bailFrame = 0.0f;

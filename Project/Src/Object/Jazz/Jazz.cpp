@@ -444,6 +444,21 @@ void Jazz::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const Col
 		}
 	}
 
+	// “G‚Ìù‹ó(1U‚è‚Å“–‚½‚é‚Ì‚Í1‰ñ‚¾‚¯)
+	if (other.GetTag() == COLLIDER_TAG::EnemySenku)
+	{
+		constexpr float ENEMY_SENKU_DAMAGE = 25.0f;
+
+		const Senku* senku = dynamic_cast<const Senku*>(other.GetActor());
+		if (senku != nullptr && senku->IsFlying() && senku->GetCutId() != lastEnemySenkuId)
+		{
+			lastEnemySenkuId = senku->GetCutId();
+			ReceiveAttack(ENEMY_SENKU_DAMAGE, trans.pos - senku->GetMoveDir() * 100.0f);
+			TimeScale::GetIns().HitStop(4);
+			CurrentCamera::Get().Shake(30.0f, 10);
+		}
+	}
+
 	// “G‚Ì’e(i‚ŞŒü‚«‚Ö‚«”ò‚Ô‚æ‚¤‚ÉAUŒ‚Ò‚ÌˆÊ’u‚Í’e‚ÌŒã‚ë‚É‚·‚é)
 	if (other.GetTag() == COLLIDER_TAG::EnemyAsteroid)
 	{

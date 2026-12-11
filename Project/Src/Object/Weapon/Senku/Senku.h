@@ -10,7 +10,8 @@ class Senku :
 {
 public:
 
-    Senku(const Transform& ownerTrans, const DecreaseTrionFunc& decreaseTrion = nullptr);
+    // tag: 当たり判定のタグ(敵が使う時は EnemySenku)
+    Senku(const Transform& ownerTrans, const DecreaseTrionFunc& decreaseTrion = nullptr, COLLIDER_TAG tag = COLLIDER_TAG::Senku);
     ~Senku() override = default;
     void Load(void) override;
     int GetIdleAnimeID(void) const override { return CHARACTER_ANIME::SWORD_IDLE_R; }
@@ -34,6 +35,9 @@ public:
 
     // 一振りごとの番号(同じ一振りで何度も当たらないようにするのに使う)
     int GetCutId(void) const { return cutId; }
+
+    // 飛ぶ向き
+    const Vector3& GetMoveDir(void) const { return moveDir; }
 
     // 当たり判定
 	void OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const CollisionResult& result) override;
@@ -71,6 +75,9 @@ private:
 #pragma endregion
 
 #pragma region 変数
+
+    // 当たり判定のタグ
+    const COLLIDER_TAG tag;
 
     STATE state = STATE::Hold;
     // 飛ぶ向き

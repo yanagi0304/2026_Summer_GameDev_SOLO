@@ -41,6 +41,9 @@ enum class COLLIDER_TAG
 
 	Senku,
 
+	// “G‚Ìù‹ó
+	EnemySenku,
+
 	Enemy,
 	EnemyAttack,
 

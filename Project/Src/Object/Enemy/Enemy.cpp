@@ -1,7 +1,9 @@
 #include "Enemy.h"
 
 #include <chrono>
+#include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #include "../../pch.h"
 
@@ -86,6 +88,15 @@ namespace
 	constexpr float DUEL_SHOOT_START = 90.0f;
 	constexpr int DUEL_SHOOT_COOLDOWN_MIN = 180;
 	constexpr int DUEL_SHOOT_COOLDOWN_RANGE = 120;
+
+	// 旋空を撃つ距離(飛ぶ距離は約1350) / 次に撃つまで(フレーム。最小と、ばらつきの幅)
+	constexpr float SENKU_MIN = 300.0f;
+	constexpr float SENKU_MAX = 1200.0f;
+	constexpr int SENKU_COOLDOWN_MIN = 300;
+	constexpr int SENKU_COOLDOWN_RANGE = 180;
+
+	// 旋空を飛ばすタイミング(振りのアニメーションの割合。ここまでが、避けるための予告になる)
+	constexpr float SENKU_FIRE_RATIO = 0.45f;
 
 	// シールドの板が消えてから、次に使えるまで(フレーム)。この間は弾が通る
 	constexpr float SHIELD_COOLDOWN = 180.0f;
@@ -295,6 +306,7 @@ void Enemy::Load(void)
 		if (combat.type == TYPE::Duel) {
 			SetupShootAttack(*motion);
 			SetupHound(*motion);
+			SetupSenku(*motion);
 
 			// 弾を防ぐシールド(板を出すたびに、自分のトリオンを使う)
 			autoShield = new AutoShield(trans, [this](float value) { if (GetTrionRatio() > SHIELD_TRION_MIN) { DecreaseTrion(value * SHIELD_COST_RATE); } }, true);
@@ -319,6 +331,8 @@ void Enemy::Load(void)
 		RegisterStateTransition(STATE::Air, STATE::Shoot);
 		RegisterStateTransition(STATE::Chase, STATE::Hound);
 		RegisterStateTransition(STATE::Air, STATE::Hound);
+		RegisterStateTransition(STATE::Chase, STATE::SenkuSlash);
+		RegisterStateTransition(STATE::Air, STATE::SenkuSlash);
 	}
 
 #pragma endregion
@@ -354,14 +368,10 @@ void Enemy::SubUpdate(void)
 	UpdatePerception();
 	UpdateAirChase();
 
-	// 攻撃を受けた時の光を戻す
-	if (hitFlashFrames > 0.0f)
-	{
-		hitFlashFrames -= TimeScale::Get();
-		const bool flash = hitFlashFrames > 0.0f;
-		MV1SetDifColorScale(trans.model, flash ? GetColorF(1.0f, 0.25f, 0.2f, 1.0f)
-			: (combat.type == TYPE::Shooter ? GetColorF(0.45f, 0.65f, 1.0f, 1.0f) : GetColorF(1.0f, 1.0f, 1.0f, 1.0f)));
-	}
+	if (senkuCooldown > 0.0f) { senkuCooldown -= TimeScale::Get(); }
+	if (GetState() != static_cast<int>(STATE::SenkuSlash)) { senkuCharging = false; }
+
+	UpdateTint();
 
 	// 踏み終わったグラスホッパーを消す
 	if (grasshopperFrames > 0.0f)
@@ -403,6 +413,7 @@ void Enemy::Update(void)
 
 	// 倒された後は、その姿勢のまま止まって白く光る
 	if (grasshopper != nullptr) { grasshopper->Hide(); }
+	if (senku != nullptr) { senku->Off(); }
 	if (autoShield != nullptr && shieldOn) { shieldOn = false; autoShield->SetIsActive(false); }
 	bailFrame += TimeScale::Get();
 	BailOut::SetBodyGlow(trans.model, bailFrame / BailOut::CHARGE_FRAMES);
@@ -590,6 +601,81 @@ void Enemy::SetupHound(GroundMotionController& motion)
 	AddState(STATE::Hound, new EnemyShootState(params, motion, shoot));
 }
 
+void Enemy::SetupSenku(GroundMotionController& motion)
+{
+	senku = new Senku(trans, [](float) {}, COLLIDER_TAG::EnemySenku);
+	AddChildActor(senku);
+
+	// 手元に付いて回らせておく(当たり判定は、飛ばすまで出ない)
+	senku->SetIsActive(true);
+
+	// 弧月を大きく振って、途中で飛ばす
+	EnemyAttackState::Params params;
+	params.activeStartRatio = SENKU_FIRE_RATIO;
+	params.activeEndRatio = SENKU_FIRE_RATIO;
+
+	EnemyAttackState::Callbacks attack;
+	attack.canStart = [this]() { return CanStartSenku(); };
+	attack.getTargetDirection = [this]() { return targetPos != nullptr ? (*targetPos - trans.pos) : Vector3(0.0f, 0.0f, 0.0f); };
+	attack.playAnimeAttack = [this]() { senkuCharging = true; AnimePlay(CHARACTER_ANIME::SLASH_A3); };
+	attack.getAnimeRatio = [this]() { return GetAnimeRatio(); };
+	attack.isAnimeEnd = [this]() { return IsAnimeEnd(); };
+	attack.hitboxOn = [this]() { FireSenku(); };
+	attack.onFinished = [this]()
+	{
+		senkuCooldown = static_cast<float>(SENKU_COOLDOWN_MIN + GetRand(SENKU_COOLDOWN_RANGE));
+		ChangeState(ShouldChase() ? STATE::Chase : STATE::Idle);
+	};
+	AddState(STATE::SenkuSlash, new EnemyAttackState(params, motion, attack));
+}
+
+bool Enemy::CanStartSenku(void)const
+{
+	if (senkuCooldown > 0.0f || IsSpawning() || defeated || targetPos == nullptr || !CanStandAndShoot()) { return false; }
+
+	// 隠れていても、ビルごと斬る
+	if (!canSeeTarget && lostFrames < HOUND_HIDDEN_FRAMES) { return false; }
+
+	const float distanceSq = (*targetPos - trans.pos).LengthSq();
+	return distanceSq >= SENKU_MIN * SENKU_MIN && distanceSq <= SENKU_MAX * SENKU_MAX;
+}
+
+void Enemy::FireSenku(void)
+{
+	senkuCharging = false;
+	if (targetPos == nullptr) { return; }
+
+	Vector3 dir = *targetPos + Vector3(0.0f, TARGET_AIM_HEIGHT, 0.0f) - senku->GetTrans().pos;
+	if (dir.LengthSq() < 1.0e-6f) { return; }
+	dir = dir.Normalized();
+
+	// 目標の方を向く回転
+	const float yaw = std::atan2(dir.x, dir.z);
+	const float pitch = -std::asin((std::max)(-1.0f, (std::min)(1.0f, dir.y)));
+
+	// 刃の角度は、横・斜め・縦からランダムに選ぶ
+	static constexpr float ANGLES[] = { 0.0f, 45.0f, -45.0f, 90.0f };
+	const float angle = Deg2Rad(ANGLES[GetRand(static_cast<int>(std::size(ANGLES)) - 1)]);
+
+	senku->Fire(Quaternion::FromRotationY(yaw) * Quaternion::FromRotationX(pitch), angle);
+}
+
+void Enemy::UpdateTint(void)
+{
+	if (hitFlashFrames > 0.0f) { hitFlashFrames -= TimeScale::Get(); }
+
+	// 攻撃を受けたら赤く、旋空を構えている間は黄色く光る
+	const TINT next = hitFlashFrames > 0.0f ? TINT::Hit : (senkuCharging ? TINT::Charge : TINT::Normal);
+	if (next == tint) { return; }
+
+	tint = next;
+	COLOR_F color = GetColorF(1.0f, 1.0f, 1.0f, 1.0f);
+	if (tint == TINT::Hit) { color = GetColorF(1.0f, 0.25f, 0.2f, 1.0f); }
+	else if (tint == TINT::Charge) { color = GetColorF(1.0f, 0.85f, 0.2f, 1.0f); }
+	else if (combat.type == TYPE::Shooter) { color = GetColorF(0.45f, 0.65f, 1.0f, 1.0f); }
+	MV1SetDifColorScale(trans.model, color);
+}
+
 void Enemy::FinishShoot(void)
 {
 	DecideNextShoot();
@@ -620,7 +706,8 @@ void Enemy::UpdateShield(void)
 	if (wasShielding && !shielding) { shieldCooldown = SHIELD_COOLDOWN; }
 
 	// 斬っている間や撃っている間は、両手がふさがっているので防げない
-	const bool busy = IsSpawning() || IsShooting() || airWeapon != nullptr || GetState() == static_cast<int>(STATE::Attack);
+	const bool busy = IsSpawning() || IsShooting() || airWeapon != nullptr || GetState() == static_cast<int>(STATE::Attack)
+		|| GetState() == static_cast<int>(STATE::SenkuSlash);
 	const bool use = !busy && shieldCooldown <= 0.0f && GetTrionRatio() > SHIELD_TRION_MIN;
 	if (use == shieldOn) { return; }
 
