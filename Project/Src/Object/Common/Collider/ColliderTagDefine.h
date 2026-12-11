@@ -44,6 +44,9 @@ enum class COLLIDER_TAG
 
 	Mannequin,
 
+	// a‚ç‚ê‚ÄØ‚è—£‚³‚ê‚½’f•Ğ
+	Fragment,
+
 	DebugObject,
 
 	CameraLine,

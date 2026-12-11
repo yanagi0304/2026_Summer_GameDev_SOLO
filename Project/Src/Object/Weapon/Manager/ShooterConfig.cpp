@@ -6,7 +6,7 @@ ShooterConfig::ShooterConfig(void) :
 	getLockOnId(nullptr),
 	getTargetPos(nullptr),
 	bulletTag(COLLIDER_TAG::Asteroid),
-	hitTags{ COLLIDER_TAG::Stage, COLLIDER_TAG::Shield, COLLIDER_TAG::Mannequin, COLLIDER_TAG::Enemy },
+	hitTags{ COLLIDER_TAG::Stage, COLLIDER_TAG::Shield, COLLIDER_TAG::Mannequin, COLLIDER_TAG::Fragment, COLLIDER_TAG::Enemy },
 	trionCostKey("TrionCost"),
 	damage(0.0f),
 	speed(0.0f),
@@ -25,7 +25,7 @@ ShooterConfig ShooterConfig::MakeEnemyAsteroid(float speed, float damage)
 
 	// プレイヤーに当たる弾にする(敵には当たらない)
 	config.bulletTag = COLLIDER_TAG::EnemyAsteroid;
-	config.hitTags = { COLLIDER_TAG::Stage, COLLIDER_TAG::PlayerShield, COLLIDER_TAG::Mannequin, COLLIDER_TAG::Player };
+	config.hitTags = { COLLIDER_TAG::Stage, COLLIDER_TAG::PlayerShield, COLLIDER_TAG::Mannequin, COLLIDER_TAG::Fragment, COLLIDER_TAG::Player };
 
 	// 避けられるように一定の速さで飛ばし、当たらなければ消す
 	config.speed = speed;

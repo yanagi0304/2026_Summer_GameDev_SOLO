@@ -21,6 +21,7 @@
     <ClCompile Include="Src\Scene\GameClear\GameClearScene.cpp" />
     <ClCompile Include="Src\Scene\GameOver\GameOverScene.cpp" />
     <ClCompile Include="Src\Scene\Game\GameScene.cpp" />
+    <ClCompile Include="Src\Scene\Free\FreeScene.cpp" />
     <ClCompile Include="Src\Scene\SceneManager.cpp" />
     <ClCompile Include="Src\Scene\Title\TitleScene.cpp" />
     <ClCompile Include="Src\Scene\Tutorial\TutorialScene.cpp" />
@@ -82,6 +83,7 @@
     <ClCompile Include="Src\Object\Common\MeshSlicer\CutMesh.cpp" />
     <ClCompile Include="Src\Object\Common\MeshSlicer\MeshCutter.cpp" />
     <ClCompile Include="Src\Object\Common\CuttableActor\CuttableActor.cpp" />
+    <ClCompile Include="Src\Object\Common\CuttableActor\FragmentMotion.cpp" />
     <ClCompile Include="Src\Object\Common\MeshSlicer\SlashTracker.cpp" />
     <ClCompile Include="Src\Object\Common\MeshSlicer\CutMeshBuilder.cpp" />
     <ClCompile Include="Src\Object\MessageWindow\MessageWindow.cpp" />
@@ -162,6 +164,7 @@
     <ClInclude Include="Src\Scene\GameClear\GameClearScene.h" />
     <ClInclude Include="Src\Scene\GameOver\GameOverScene.h" />
     <ClInclude Include="Src\Scene\Game\GameScene.h" />
+    <ClInclude Include="Src\Scene\Free\FreeScene.h" />
     <ClInclude Include="Src\Scene\Common\GameDebugScene.h" />
     <ClInclude Include="Src\Scene\Game\Pause\GamePauseh.h" />
     <ClInclude Include="Src\Scene\SceneBase.h" />
@@ -234,6 +237,7 @@
     <ClInclude Include="Src\Object\Common\MeshSlicer\CutMesh.h" />
     <ClInclude Include="Src\Object\Common\MeshSlicer\MeshCutter.h" />
     <ClInclude Include="Src\Object\Common\CuttableActor\CuttableActor.h" />
+    <ClInclude Include="Src\Object\Common\CuttableActor\FragmentMotion.h" />
     <ClInclude Include="Src\Object\Common\MeshSlicer\CutRequestQueue.h" />
     <ClInclude Include="Src\Object\Common\MeshSlicer\SlashTracker.h" />
     <ClInclude Include="Src\Object\Common\MeshSlicer\CutMeshBuilder.h" />

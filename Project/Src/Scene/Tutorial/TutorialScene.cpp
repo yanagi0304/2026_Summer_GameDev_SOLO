@@ -277,10 +277,10 @@ void TutorialScene::UpdateCut(void)
 {
 	// 判定が終わった後で、切断依頼を実行する
 	for (const CutRequest& request : CutRequestQueue::Drain()) {
-		CuttableActor* fragment = request.target->Cut(request.plane, request.cutId);
+		CuttableActor* fragment = request.target->Cut(request.plane, request.cutId, request.cutDir);
 		if (fragment == nullptr) { continue; }
 
-		AddActor(fragment);
+		AddFragment(fragment);
 
 		// マネキンが斬られたら、残りの半分も消す
 		if (request.target == mannequin && !mannequinDone) {

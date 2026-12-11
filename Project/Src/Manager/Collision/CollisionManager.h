@@ -8,6 +8,7 @@
 
 #include "../../Object/Common/Collider/ColliderBase.h"
 
+class ActorBase;
 class LineCollider;
 class SphereCollider;
 class CapsuleCollider;
@@ -152,7 +153,8 @@ public:
 	bool RaycastStage(const Vector3& origin, const Vector3& direction, float maxDistance, RaycastHit& result);
 
 	// ステージと、動かないメッシュ(ビルなど)を対象にしたレイキャスト。通り抜けてはいけない物を調べる時に使う
-	bool RaycastObstacle(const Vector3& origin, const Vector3& direction, float maxDistance, RaycastHit& result);
+	// ignoreA・ignoreB に渡したアクターには当たらない
+	bool RaycastObstacle(const Vector3& origin, const Vector3& direction, float maxDistance, RaycastHit& result, const ActorBase* ignoreA = nullptr, const ActorBase* ignoreB = nullptr);
 
 	// チャンク描画
 	void DrawChunkGrid(const Vector3& cameraPos) const;
@@ -198,7 +200,7 @@ private:
 
 	// レイキャストの実体(stageOnlyがtrueならステージのグループだけ、
 	// obstacleOnlyがtrueならステージと動かないメッシュだけを対象にする)
-	bool RaycastImpl(const Vector3& origin, const Vector3& direction, float maxDistance, RaycastHit& result, bool stageOnly, bool obstacleOnly = false);
+	bool RaycastImpl(const Vector3& origin, const Vector3& direction, float maxDistance, RaycastHit& result, bool stageOnly, bool obstacleOnly = false, const ActorBase* ignoreA = nullptr, const ActorBase* ignoreB = nullptr);
 
 
 #pragma region 判定の振り分け

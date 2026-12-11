@@ -150,8 +150,8 @@ void GameScene::SubPostUpdate(void)
 
 	// ”»’è‚ªI‚í‚Á‚½Œã‚ÅAØ’fˆË—Š‚ðŽÀs‚·‚é
 	for (const CutRequest& request : CutRequestQueue::Drain()) {
-		CuttableActor* fragment = request.target->Cut(request.plane, request.cutId);
-		if (fragment != nullptr) { AddActor(fragment); }
+		CuttableActor* fragment = request.target->Cut(request.plane, request.cutId, request.cutDir);
+		if (fragment != nullptr) { AddFragment(fragment); }
 	}
 
 	std::vector<ActorBase*> removeList;

@@ -18,7 +18,10 @@ struct CutRequest
 	// 一振りごとに発行される斬撃ID
 	int cutId;
 
-	CutRequest(void) : target(nullptr), plane(), cutId(-1) {}
+	// 刃が進んだ方向
+	Vector3 cutDir;
+
+	CutRequest(void) : target(nullptr), plane(), cutId(-1), cutDir() {}
 };
 
 // 衝突判定中（OnCollision）にアクターを増やすと危険なため、
@@ -31,7 +34,7 @@ public:
 	static int IssueCutId(void) { return ++Counter(); }
 
 	// 切断の要求を積む（同じ斬撃IDで同じ対象の要求は1回だけ積む）
-	static void Push(CuttableActor* target, const CutPlane& plane, int cutId)
+	static void Push(CuttableActor* target, const CutPlane& plane, int cutId, const Vector3& cutDir = Vector3())
 	{
 		if (target == nullptr) { return; }
 
@@ -45,6 +48,7 @@ public:
 		request.target = target;
 		request.plane = plane;
 		request.cutId = cutId;
+		request.cutDir = cutDir;
 		requests.push_back(request);
 	}
 

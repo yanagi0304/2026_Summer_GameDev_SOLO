@@ -126,7 +126,8 @@ void Senku::Fire(const Quaternion& camRot, float screenAngle)
 
 void Senku::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const CollisionResult& result)
 {
-	if (other.GetTag() != COLLIDER_TAG::Mannequin) { return; }
+	// 斬れるのは、切断対象と、一度切り離された断片
+	if (other.GetTag() != COLLIDER_TAG::Mannequin && other.GetTag() != COLLIDER_TAG::Fragment) { return; }
 	CuttableActor* target = dynamic_cast<CuttableActor*>(other.GetActor());
 	if (target == nullptr) { return; }
 	// この一振りで切った相手は除く
@@ -140,7 +141,7 @@ void Senku::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const Co
 	const Vector3 ref = Vector3(0.0f, 1.0f, 0.0f) + moveDir.Cross(bladeAxis) * 0.25f;
 	if (plane.normal.Dot(ref) > 0.0f) { plane.normal = plane.normal * -1.0f; }
 	// リクエストをキューに追加する
-	CutRequestQueue::Push(target, plane, cutId);
+	CutRequestQueue::Push(target, plane, cutId, moveDir);
 
 	// ヒット演出
 	if (!hitEffectDone)

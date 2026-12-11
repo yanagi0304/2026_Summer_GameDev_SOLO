@@ -11,6 +11,7 @@
 class CollisionManager;
 class CameraBase;
 class ActorBase;
+class CuttableActor;
 struct Vector2I;
 
 class PostEffectBase;
@@ -109,6 +110,14 @@ protected:
 
 	// 既に生成済みのActorを追加する場合に使用する。所有権はSceneBaseへ移る
 	void AddActor(ActorBase* newActor);
+
+	// 切り離された断片を追加する
+	void AddFragment(CuttableActor* fragment);
+
+	// 断片を残すか(デフォルトは残さない)
+	// false = 落ちながら縮んで消える。何とも当たらない
+	// true  = 床に残り、当たり判定を持ち、何度でも切れる。多すぎるときは古いものから消える
+	virtual bool IsFragmentRemain(void)const { return false; }
 
 #pragma region 派生先の主要関数
 

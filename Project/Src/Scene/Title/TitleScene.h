@@ -98,11 +98,12 @@ private:
 
 	// 選択ボタンのデータ
 	ImageData GameStart;
+	ImageData FreeMode;
 	ImageData Tutorial;
 	ImageData Quit;
 
 	// 選んでいるボタン
-	enum class SELECT { GameStart, Tutorial, Quit, Max };
+	enum class SELECT { GameStart, FreeMode, Tutorial, Quit, Max };
 	SELECT select = SELECT::GameStart;
 
 	// ホログラムシェーダー

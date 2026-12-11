@@ -48,6 +48,7 @@ public:
 	{
 		Title,
 		Game,
+		Free,
 		Tutorial,
 		GameClear,
 		GameOver,

@@ -1,6 +1,7 @@
 #include "CuttableActor.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 #include "../../../pch.h"
@@ -20,6 +21,32 @@ namespace
 	{
 		const float clamped = (std::max)(0.0f, (std::min)(1.0f, value));
 		return static_cast<int>(clamped * 255.0f + 0.5f);
+	}
+
+	// 灼けた鉄の色。heatが 1.0 = 黄色がかった白、0.6 = オレンジ、0.0 = 暗い赤で透明
+	COLOR_U8 HeatColor(float heat)
+	{
+		const float h = (std::max)(0.0f, (std::min)(1.0f, heat));
+
+		float g = 0.0f;
+		float b = 0.0f;
+		float r = 1.0f;
+		if (h > 0.6f) {
+			const float t = (h - 0.6f) / 0.4f;
+			g = 0.35f + 0.45f * t;
+			b = 0.04f + 0.36f * t;
+		}
+		else {
+			const float t = h / 0.6f;
+			r = 0.45f + 0.55f * t;
+			g = 0.35f * t * t;
+			b = 0.04f * t;
+		}
+
+		// 冷めきるまでは、しっかり色を付ける
+		const float a = (std::min)(1.0f, h * 2.0f);
+
+		return GetColorU8(ToByte(r), ToByte(g), ToByte(b), ToByte(a));
 	}
 }
 
@@ -41,11 +68,23 @@ CuttableActor::CuttableActor(COLLIDER_TAG colliderTag, bool dynamic) :
 	flying(false),
 	flyTime(0.0f),
 	launchScale(1.0f),
-	spinAxis(0.0f, 1.0f, 0.0f),
+	spinAxis(1.0f, 0.0f, 0.0f),
 	spinSpeed(0.0f),
+	fallSpeed(0.0f),
+	falling(false),
+
+	glowPlane(),
+	glowDepth(0.0f),
+	glowHeat(0.0f),
+	glow(),
+	glowVertices(),
 
 	originalArea(0.0f),
-	vanished(false)
+	vanished(false),
+
+	remaining(false),
+	motion(),
+	supportTimer(0.0f)
 {
 	SetColliderMobility(dynamic ? COLLIDER_MOBILITY::Movable : COLLIDER_MOBILITY::Static);
 }
@@ -68,11 +107,23 @@ CuttableActor::CuttableActor(COLLIDER_TAG colliderTag, bool dynamic, const std::
 	flying(false),
 	flyTime(0.0f),
 	launchScale(1.0f),
-	spinAxis(0.0f, 1.0f, 0.0f),
+	spinAxis(1.0f, 0.0f, 0.0f),
 	spinSpeed(0.0f),
+	fallSpeed(0.0f),
+	falling(false),
+
+	glowPlane(),
+	glowDepth(0.0f),
+	glowHeat(0.0f),
+	glow(),
+	glowVertices(),
 
 	originalArea(0.0f),
-	vanished(false)
+	vanished(false),
+
+	remaining(false),
+	motion(),
+	supportTimer(0.0f)
 {
 	SetColliderMobility(dynamic ? COLLIDER_MOBILITY::Movable : COLLIDER_MOBILITY::Static);
 }
@@ -119,7 +170,7 @@ void CuttableActor::SetMesh(CutMesh newMesh)
 {
 	mesh = std::move(newMesh);
 
-	BuildDrawBatches();
+	BuildDrawBatches(mesh);
 
 	RebuildCollider();
 }
@@ -195,7 +246,7 @@ CutPlane CuttableActor::ToLocalPlane(const CutPlane& worldPlane) const
 	return CutPlane(localPoint, localNormal);
 }
 
-CuttableActor* CuttableActor::Cut(const CutPlane& worldPlane, int cutId)
+CuttableActor* CuttableActor::Cut(const CutPlane& worldPlane, int cutId, const Vector3& cutDir)
 {
 	if (mesh.IsEmpty()) { return nullptr; }
 
@@ -208,7 +259,7 @@ CuttableActor* CuttableActor::Cut(const CutPlane& worldPlane, int cutId)
 	if (!MeshCutter::Cut(mesh, localPlane, front, back)) { return nullptr; }
 
 	// 裏側を新しいアクターにする（飛ばすので必ず動的）
-	CuttableActor* fragment = new CuttableActor(colliderTag, true);
+	CuttableActor* fragment = new CuttableActor(COLLIDER_TAG::Fragment, true);
 
 	// 位置・回転・スケールを引き継ぐ
 	fragment->trans = trans;
@@ -238,20 +289,33 @@ CuttableActor* CuttableActor::Cut(const CutPlane& worldPlane, int cutId)
 
 	fragment->SetMesh(std::move(back));
 
-	// 裏側（法線の反対）へ飛ばす。回転軸は、法線と上方向に垂直な軸
-	{
-		const Vector3 up(0.0f, 1.0f, 0.0f);
-		Vector3 axis = worldPlane.normal.Cross(up);
-		if (axis.Length() < 0.001f) { axis = Vector3(1.0f, 0.0f, 0.0f); }
-
-		const Vector3 launchVelocity = worldPlane.normal * -PUSH_SPEED + up * PUSH_UP;
-
-		fragment->Launch(launchVelocity, axis, SPIN_SPEED);
-	}
+	// 落ちながら回る軸。切断面の法線と上方向に垂直な軸
+	fragment->spinAxis = worldPlane.normal.Cross(Vector3(0.0f, 1.0f, 0.0f));
+	if (fragment->spinAxis.Length() < 0.001f) { fragment->spinAxis = Vector3(1.0f, 0.0f, 0.0f); }
 
 	// 表側は自分に残す
+	// 切り口にある頂点を、断片が滑る範囲として渡す
+	{
+		constexpr float EDGE_RANGE = 0.05f;
+
+		const MATRIX worldMat = trans.GetWorldMatrix();
+		std::vector<Vector3> stumpEdge;
+		for (const CutVertex& v : front.vertices) {
+			if (std::abs(localPlane.Distance(v.pos)) < EDGE_RANGE) { stumpEdge.emplace_back(VTransform(v.pos.ToVECTOR(), worldMat)); }
+		}
+
+		fragment->motion.SetCut(worldPlane, cutDir, std::move(stumpEdge), this);
+	}
+
 	SetMesh(std::move(front));
 	lastCutId = cutId;
+
+	// 両方の断面を、灼けたように光らせる
+	StartGlow(localPlane);
+	fragment->StartGlow(CutPlane(localPlane.point - localCenter, localPlane.normal * -1.0f));
+
+	// 床で止まっていた断片は、支えがなくなったかもしれないので落とし直す
+	if (remaining) { ResumeFall(); }
 
 	// 切った結果ほとんど残らなかったら、消え始める
 	if (GetRemainRate() < MIN_REMAIN_RATE) { StartVanish(); }
@@ -259,23 +323,24 @@ CuttableActor* CuttableActor::Cut(const CutPlane& worldPlane, int cutId)
 	return fragment;
 }
 
-void CuttableActor::Launch(const Vector3& launchVelocity, const Vector3& axis, float speed)
+void CuttableActor::StartFall(void)
 {
+	// 消えるまで何とも当たらない
+	SetJudgeFlg(false);
 
-	// 物理挙動の有効化
-	EnablePhysics();
-
-	GetPhysicsBody()->AddAngularVelocity(launchVelocity);
-	spinAxis = axis;
-	spinSpeed = speed;
-
-	GetPhysicsBody()->SetGravityEnabled(true);
+	// 位置は自分で動かす
+	PhysicsBody* body = GetPhysicsBody();
+	body->SetVelocity(Vector3());
+	body->SetGravityEnabled(false);
+	body->SetMode(PhysicsBody::MotionMode::Kinematic);
 
 	launchScale = trans.scale;
+	spinSpeed = SPIN_SPEED;
+	fallSpeed = 0.0f;
+	falling = true;
 	flyTime = 0.0f;
 	flying = true;
 }
-
 float CuttableActor::GetRemainRate(void) const
 {
 	// 基準が無いときは、切られていない扱いにする
@@ -288,24 +353,176 @@ float CuttableActor::GetRemainRate(void) const
 void CuttableActor::StartVanish(void)
 {
 	// すでに消え始めているなら何もしない
-	if (flying) { return; }
+	// （落ちている途中の、残る断片は消し始められる）
+	if (flying && !remaining) { return; }
+
+	remaining = false;
 
 	launchScale = trans.scale;
 
-	// 縮み始めの時間から始める
+	// 縮み始める時間から、その場で始める
 	flyTime = SHRINK_START_TIME;
 
 	spinSpeed = 0.0f;
+	falling = false;
 	flying = true;
+}
+
+void CuttableActor::StartRemaining(void)
+{
+	// 小さすぎる断片と、真下に床がない断片は残さない
+	if (GetRemainRate() < MIN_REMAIN_RATE || !motion.Start(trans, mesh)) {
+		StartFall();
+		return;
+	}
+
+	remaining = true;
+	SetMoving(true);
+}
+
+void CuttableActor::SetMoving(bool moving)
+{
+	flying = moving;
+	supportTimer = SUPPORT_INTERVAL;
+
+	// 位置と向きはFragmentMotionが決める
+	PhysicsBody* body = GetPhysicsBody();
+	body->SetVelocity(Vector3());
+	body->SetAngularVelocity(Vector3());
+	body->SetGravityEnabled(false);
+	body->SetMode(PhysicsBody::MotionMode::Kinematic);
+
+	// 止まっている間は、毎フレームのチャンク登録をやめて、プレイヤーなどを押し返す
+	SetColliderMobility(moving ? COLLIDER_MOBILITY::Movable : COLLIDER_MOBILITY::Static);
+	SetContactResponseEnabled(!moving);
+}
+
+void CuttableActor::ResumeFall(void)
+{
+	motion.StartFall(trans, mesh);
+	SetMoving(true);
+}
+
+void CuttableActor::UpdateRemaining(void)
+{
+	if (flying) {
+		if (motion.Update(trans, mesh)) { SetMoving(false); }
+		return;
+	}
+
+	// 乗っていたものがなくなったら、落とし直す
+	supportTimer -= TimeScale::Get();
+	if (supportTimer > 0.0f) { return; }
+	supportTimer = SUPPORT_INTERVAL;
+
+	if (motion.IsSupportLost(trans, this)) { ResumeFall(); }
+}
+void CuttableActor::StartGlow(const CutPlane& plane)
+{
+	glowPlane = plane;
+	glowHeat = 1.0f;
+
+	glowDepth = 0.0f;
+	for (const CutVertex& v : mesh.vertices) { glowDepth = (std::max)(glowDepth, plane.Distance(v.pos)); }
+
+	BuildGlow(mesh, plane);
+}
+
+void CuttableActor::BuildGlow(const CutMesh& source, const CutPlane& plane)
+{
+	glow.clear();
+
+	const float scale = (std::max)(0.0001f, std::abs(trans.scale.x));
+
+	// 断面から、光が届く幅（ローカル）
+	const float width = (std::max)(GLOW_WIDTH_MIN, (std::min)(GLOW_WIDTH_MAX, glowDepth * scale * GLOW_WIDTH_RATE)) / scale;
+
+	// 光が届く所だけを切り出す（切れないときは、全体が届く範囲にある）
+	CutMesh outside;
+	CutMesh inside;
+	const bool cut = MeshCutter::Cut(source, CutPlane(plane.point + plane.normal * width, plane.normal), outside, inside);
+	const CutMesh& band = cut ? inside : source;
+
+	// 元の面とちらつかないように、少し浮かせる
+	const float lift = GLOW_LIFT / scale;
+
+	for (const CutSubMesh& sub : band.subMeshes) {
+		for (size_t i = 0; i + 2 < sub.indices.size(); i += 3) {
+
+			GlowVertex triangle[3];
+			bool visible = false;
+
+			for (int k = 0; k < 3; k++) {
+				const CutVertex& v = band.vertices[sub.indices[i + k]];
+				triangle[k].pos = v.pos + v.normal * lift;
+				triangle[k].rate = (std::max)(0.0f, (std::min)(1.0f, 1.0f - plane.Distance(v.pos) / width));
+				if (triangle[k].rate > 0.01f) { visible = true; }
+			}
+
+			if (visible) { glow.insert(glow.end(), triangle, triangle + 3); }
+		}
+	}
+}
+
+float CuttableActor::GetLowestHeight(void) const
+{
+	if (mesh.vertices.empty()) { return trans.pos.y; }
+
+	const MATRIX worldMat = trans.GetWorldMatrix();
+
+	float lowest = VTransform(mesh.vertices[0].pos.ToVECTOR(), worldMat).y;
+	for (const CutVertex& v : mesh.vertices) { lowest = (std::min)(lowest, VTransform(v.pos.ToVECTOR(), worldMat).y); }
+
+	return lowest;
+}
+
+void CuttableActor::DrawGlow(void)
+{
+	if (glow.empty() || glowHeat <= 0.0f) { return; }
+
+	glowVertices.resize(glow.size());
+	for (size_t i = 0; i < glow.size(); i++) {
+
+		VERTEX3D& dst = glowVertices[i];
+		dst = VERTEX3D{};
+		dst.pos = glow[i].pos.ToVECTOR();
+		dst.norm = VGet(0.0f, 1.0f, 0.0f);
+		dst.dif = HeatColor(glowHeat * glow[i].rate);
+		dst.spc = GetColorU8(0, 0, 0, 0);
+	}
+
+	// 自分で光っているので、ライトの影響を受けない
+	SetUseLighting(FALSE);
+	SetDrawBlendMode(DX_BLENDMODE_ALPHA, 255);
+
+	DrawPolygon3D(glowVertices.data(), static_cast<int>(glowVertices.size() / 3), DX_NONE_GRAPH, TRUE);
+
+	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
+	SetUseLighting(TRUE);
 }
 
 void CuttableActor::SubUpdate(void)
 {
+	// 断面が冷めていく
+	if (glowHeat > 0.0f) { glowHeat -= TimeScale::Get() / GLOW_TIME; }
+
+	// 残る断片は消えない
+	if (remaining) {
+		UpdateRemaining();
+		return;
+	}
+
 	if (!flying) { return; }
 
 	flyTime += TimeScale::Get();
 
-	// 回転
+	// 落ちる
+	if (falling) {
+		fallSpeed += FALL_GRAVITY * TimeScale::Get();
+		trans.pos.y -= fallSpeed * TimeScale::Get();
+	}
+
+	// ゆっくり回る
 	if (spinSpeed != 0.0f) {
 
 		const Quaternion step = Quaternion::FromAxisAngle(spinAxis, spinSpeed * TimeScale::Get());
@@ -313,13 +530,16 @@ void CuttableActor::SubUpdate(void)
 		trans.SetRotation((step * trans.rotation).Normalized());
 	}
 
-	// 縮み始めの時間を過ぎたら、消えるまで線形に縮める
+	// 縮み始めの時間を過ぎたら、消えるまで縮める
 	if (flyTime >= SHRINK_START_TIME) {
 
-		const float t = (flyTime - SHRINK_START_TIME) / (VANISH_TIME - SHRINK_START_TIME);
-		const float ratio = (std::max)(0.0f, 1.0f - t);
+		const float before = GetLowestHeight();
 
-		trans.scale = launchScale * ratio;
+		const float rate = (flyTime - SHRINK_START_TIME) / (VANISH_TIME - SHRINK_START_TIME);
+		trans.scale = launchScale * (std::max)(0.0f, 1.0f - rate);
+
+		// 中心に向かって縮むと底が浮き上がって見えるので、底の高さを変えない
+		trans.pos.y += before - GetLowestHeight();
 	}
 
 	// 消える時間になったら、描画と判定を止める
@@ -392,6 +612,8 @@ void CuttableActor::SubDraw(void)
 		}
 	}
 
+	DrawGlow();
+
 	// 変換行列を元に戻す（他の描画へ影響させない）
 	MATRIX identMat = MGetIdent();
 	SetTransformToWorld(&identMat);
@@ -421,19 +643,19 @@ void CuttableActor::RebuildCollider(void)
 	meshCollider->Setup(positions, indices);
 }
 
-void CuttableActor::BuildDrawBatches(void)
+void CuttableActor::BuildDrawBatches(const CutMesh& source)
 {
 	drawVertices.clear();
 	batches.clear();
 
-	if (mesh.vertices.empty()) { return; }
+	if (source.vertices.empty()) { return; }
 
 	// 頂点配列を作る
-	drawVertices.resize(mesh.vertices.size());
+	drawVertices.resize(source.vertices.size());
 
-	for (size_t i = 0; i < mesh.vertices.size(); i++) {
+	for (size_t i = 0; i < source.vertices.size(); i++) {
 
-		const CutVertex& src = mesh.vertices[i];
+		const CutVertex& src = source.vertices[i];
 		VERTEX3D& dst = drawVertices[i];
 
 		dst.pos = src.pos.ToVECTOR();
@@ -450,10 +672,10 @@ void CuttableActor::BuildDrawBatches(void)
 	}
 
 	// 16bitインデックスで頂点を指せるか
-	const bool useIndex16 = mesh.vertices.size() <= INDEX16_VERTEX_MAX;
+	const bool useIndex16 = source.vertices.size() <= INDEX16_VERTEX_MAX;
 
 	// マテリアルごとに描画データを作る
-	for (const CutSubMesh& sub : mesh.subMeshes) {
+	for (const CutSubMesh& sub : source.subMeshes) {
 
 		if (sub.indices.size() < 3) { continue; }
 

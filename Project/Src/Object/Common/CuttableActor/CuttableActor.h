@@ -8,6 +8,8 @@
 #include "../MeshSlicer/CutMesh.h"
 #include "../MeshSlicer/MeshCutter.h"
 
+#include "FragmentMotion.h"
+
 class MeshCollider;
 
 // 平面で切断できるアクター
@@ -74,7 +76,7 @@ public:
 	/// 新しく生成した断片アクター
 	/// 切れなかった場合はnullptr
 	/// </returns>
-	CuttableActor* Cut(const CutPlane& worldPlane, int cutId = -1);
+	CuttableActor* Cut(const CutPlane& worldPlane, int cutId = -1, const Vector3& cutDir = Vector3());
 
 	// 最後に切られたときの斬撃ID
 	// 同じ一振りで、断片をもう一度切らないために使う
@@ -84,15 +86,6 @@ public:
 	/// ワールド座標の平面を、このアクターのローカル座標の平面へ変換する
 	/// </summary>
 	CutPlane ToLocalPlane(const CutPlane& worldPlane) const;
-
-	/// <summary>
-	/// 吹き飛ばす
-	/// 動的アクターとして生成した断片に使う
-	/// </summary>
-	/// <param name="launchVelocity">初速</param>
-	/// <param name="axis">回転軸</param>
-	/// <param name="speed">回転速度</param>
-	void Launch(const Vector3& launchVelocity, const Vector3& axis, float speed);
 
 	/// <summary>
 	/// 残っている割合を取得する
@@ -107,6 +100,18 @@ public:
 	/// </summary>
 	/// <returns>0.0（無傷）〜 1.0（全部切れた）</returns>
 	float GetDamageRate(void) const { return 1.0f - GetRemainRate(); }
+
+	/// <summary>
+	/// 断片を、床に落ちて残るものとして動かし始める
+	/// （小さすぎる断片や、真下に床がない断片は残らず、今までどおり消える）
+	/// </summary>
+	void StartRemaining(void);
+
+	// 落ちながら縮んで消えるものとして動かし始める（何とも当たらなくなる）
+	void StartFall(void);
+
+	// 消えずに残る断片か
+	bool IsRemaining(void) const { return remaining; }
 
 	// 飛び終わって消えたか
 	bool IsVanished(void) const { return vanished; }
@@ -126,7 +131,7 @@ protected:
 	// モデルが持つテクスチャを、マテリアルごとに割り当てる（モデルはこのアクターより長く残しておく）
 	void SetTexturesFromModel(int modelHandle);
 
-	// 飛んでいる間の更新（回転・縮小・消滅）
+	// 飛んでいる間の更新（落下・回転・縮小・消滅）
 	void SubUpdate(void) override;
 
 	// メッシュの描画
@@ -179,20 +184,17 @@ private:
 	// 最後に切られたときの斬撃ID
 	int lastCutId;
 
-	// 切った断片が飛ぶ強さ（切断面の法線の反対方向へ）
-	static constexpr float PUSH_SPEED = 6.0f;
+	// 断片が落ちる重力（1フレームあたり）
+	static constexpr float FALL_GRAVITY = 0.5f;
 
-	// 切った断片が最初に上へ跳ねる強さ
-	static constexpr float PUSH_UP = 10.0f;
+	// 断片の回転速度（ラジアン/フレーム）
+	static constexpr float SPIN_SPEED = 0.01f;
 
-	// 切った断片の回転速度（ラジアン/フレーム）
-	static constexpr float SPIN_SPEED = 0.04f;
+	// 切られてから縮み始めるまでの時間（フレーム）
+	static constexpr float SHRINK_START_TIME = 60.0f;
 
-	// 飛ばしてから縮み始めるまでの時間（フレーム）
-	static constexpr float SHRINK_START_TIME = 40.0f;
-
-	// 飛ばしてから完全に消えるまでの時間（フレーム）
-	static constexpr float VANISH_TIME = 90.0f;
+	// 切られてから完全に消えるまでの時間（フレーム）
+	static constexpr float VANISH_TIME = 180.0f;
 
 	// 飛んでいる最中か
 	bool flying;
@@ -200,17 +202,83 @@ private:
 	// 飛ばしてからの経過時間（フレーム。TimeScale反映）
 	float flyTime;
 
-	// 飛ばした時点のスケール（縮小の基準）
+	// 縮み始める前のスケール
 	Vector3 launchScale;
 
 	// 回転軸（ワールド）と回転速度
 	Vector3 spinAxis;
 	float spinSpeed;
 
+	// 落ちる速さと、落ちている途中か（その場で消えるときは落ちない）
+	float fallSpeed;
+	bool falling;
+
+	// 光る断面の頂点（rateは 1.0 = 断面、0.0 = 光が届く端）
+	struct GlowVertex
+	{
+		Vector3 pos;
+		float rate = 0.0f;
+	};
+
+	// 断面から光が届く幅（断面から反対の端までの長さに対する割合と、最小・最大）
+	static constexpr float GLOW_WIDTH_RATE = 0.08f;
+	static constexpr float GLOW_WIDTH_MIN = 6.0f;
+	static constexpr float GLOW_WIDTH_MAX = 80.0f;
+
+	// 光を元の面から浮かせる量
+	static constexpr float GLOW_LIFT = 1.5f;
+
+	// 断面が冷めるまでの時間（フレーム）
+	static constexpr float GLOW_TIME = 150.0f;
+
+	// 光る断面（ローカル。法線は自分の中身の側）と、断面から反対の端までの長さ
+	CutPlane glowPlane;
+	float glowDepth;
+
+	// 断面の熱さ（1.0 = 切られた直後、0.0 = 冷めた）
+	float glowHeat;
+
+	// 光る部分の形と、描画用の頂点
+	std::vector<GlowVertex> glow;
+	std::vector<VERTEX3D> glowVertices;
+
+	// 断面を光らせ始める
+	void StartGlow(const CutPlane& plane);
+
+	// 光る部分の形を作る
+	void BuildGlow(const CutMesh& source, const CutPlane& plane);
+
+	// 一番低い頂点の高さ（ワールド）
+	float GetLowestHeight(void) const;
+
+	// 光る断面の描画
+	void DrawGlow(void);
+
 	// 読み込み時点の表面積（損傷率の基準。フタは含めない）
 	float originalArea;
 
 	bool vanished;
+
+	// 床で止まって残る断片か
+	bool remaining;
+
+	// 残る断片の動き
+	FragmentMotion motion;
+
+	// 支えがなくなっていないか、次に調べるまでの時間（フレーム）
+	float supportTimer;
+
+	// 支えを調べる間隔（フレーム）
+	static constexpr float SUPPORT_INTERVAL = 20.0f;
+
+	// 残る断片の更新
+	void UpdateRemaining(void);
+
+	// 断片を動かす・止める（動いている間は、ほかのものを押さない）
+	void SetMoving(bool moving);
+
+	// 止まっていた断片を、もう一度落とす（切られて形が変わったときなど）
+	void ResumeFall(void);
 
 	// メッシュを自分の中心が原点になるようずらし、ずらした量（ローカル）を返す
 	// （断片が元の箱の中心ではなく、自分の中心で回るようにするため）
@@ -219,8 +287,8 @@ private:
 	// MeshColliderをmeshから作り直す
 	void RebuildCollider(void);
 
-	// 描画用データをmeshから作り直す
-	void BuildDrawBatches(void);
+	// 描画用データをsourceから作り直す
+	void BuildDrawBatches(const CutMesh& source);
 
 	// マテリアル番号のテクスチャを取得（無ければテクスチャなし）
 	int GetTexture(int materialIndex) const;

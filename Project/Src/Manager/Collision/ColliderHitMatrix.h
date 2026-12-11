@@ -76,6 +76,11 @@ private:
 		// オートシールドの検知範囲は大きいので、敵の弾とだけ当たる
 		HitOnly(table, COLLIDER_TAG::AutoShild, COLLIDER_TAG::EnemyAsteroid);
 
+		// メッシュ同士の判定は重いので、断片は断片同士・ビル・床と判定しない(FragmentMotionがレイで調べる)
+		Ignore(table, COLLIDER_TAG::Fragment, COLLIDER_TAG::Fragment);
+		Ignore(table, COLLIDER_TAG::Fragment, COLLIDER_TAG::Mannequin);
+		Ignore(table, COLLIDER_TAG::Fragment, COLLIDER_TAG::Stage);
+
 		return table;
 	}
 

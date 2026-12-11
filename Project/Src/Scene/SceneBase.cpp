@@ -13,6 +13,7 @@
 #include "../Manager/Camera/CameraBase.h"
 #include "../Manager/Collision/CollisionManager.h"
 #include "../Object/Common/ActorBase/ActorBase.h"
+#include "../Object/Common/CuttableActor/CuttableActor.h"
 
 #include "Common/PostEffect/PostEffectBase.h"
 
@@ -308,6 +309,35 @@ void SceneBase::AddActor(ActorBase* newActor)
 
 	// Actorをシーンの所有リストへ追加する
 	actors.emplace_back(newActor);
+}
+
+void SceneBase::AddFragment(CuttableActor* fragment)
+{
+	if (fragment == nullptr) { return; }
+
+	// 残しておく断片の最大数
+	constexpr int FRAGMENT_MAX = 30;
+
+	AddActor(fragment);
+
+	// 残さない断片は、落ちながら縮んで消える
+	if (!IsFragmentRemain()) {
+		fragment->StartFall();
+		return;
+	}
+
+	// 小さすぎるか、真下に床がなければ、残さずに今までどおり消える
+	fragment->StartRemaining();
+
+	// 多すぎるときは、古いもの(リストの前にあるもの)から消す
+	std::vector<CuttableActor*> remaining;
+	for (ActorBase* actor : actors) {
+		CuttableActor* cuttable = dynamic_cast<CuttableActor*>(actor);
+		if (cuttable != nullptr && cuttable->IsRemaining()) { remaining.push_back(cuttable); }
+	}
+
+	const int overNum = static_cast<int>(remaining.size()) - FRAGMENT_MAX;
+	for (int i = 0; i < overNum; i++) { remaining[i]->StartVanish(); }
 }
 
 void SceneBase::RemoveActor(ActorBase* target)

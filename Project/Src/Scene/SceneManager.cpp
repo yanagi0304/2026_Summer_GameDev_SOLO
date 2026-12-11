@@ -12,6 +12,7 @@
 
 #include "Title/TitleScene.h"
 #include "Game/GameScene.h"
+#include "Free/FreeScene.h"
 #include "Tutorial/TutorialScene.h"
 #include "GameClear/GameClearScene.h"
 #include "GameOver/GameOverScene.h"
@@ -542,6 +543,8 @@ std::unique_ptr<SceneBase> SceneManager::CreateScene(SCENE_ID scene)const
 	case SCENE_ID::Title: { return std::make_unique<TitleScene>(); }
 
 	case SCENE_ID::Game: { return std::make_unique<GameScene>(); }
+
+	case SCENE_ID::Free: { return std::make_unique<FreeScene>(); }
 
 	case SCENE_ID::Tutorial: { return std::make_unique<TutorialScene>(); }
 
