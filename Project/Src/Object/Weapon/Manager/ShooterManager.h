@@ -56,6 +56,9 @@ public:
 	// 読み込み
 	void Load(void) override;
 
+	// 更新(飛んでいる弾を動かし続けるため、武器が外れている間も呼ぶ)
+	void Update(void) override { ActorBase::Update(); }
+
 	// エイム中の発射方向を計算する
 	std::optional<Vector3> CalcAimDir(void) const;
 
@@ -112,6 +115,9 @@ private:
 
 	// 描画タイプは常にUI
 	ACTOR_DRAW_TYPE DefaultDrawType(void) const override { return ACTOR_DRAW_TYPE::Ui; }
+
+	// 飛んでいる弾があるか
+	bool IsBulletFlying(void) const;
 
 	// 状態を切り替える
 	void ChangeState(SHOOTER_STATE next);
@@ -176,6 +182,9 @@ private:
 
 	// 現在の状態
 	SHOOTER_STATE currentState_;
+
+	// 武器が選ばれているか
+	bool equipped_ = false;
 
 	// 煙
 	std::vector<SmokeBurst*> smokes;

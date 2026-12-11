@@ -176,6 +176,10 @@ private:
 	// 消えるまでの残りフレーム(config.lifeFramesが0なら使わない)
 	float lifeLeft_ = 0.0f;
 
+	// 撃ってから飛んだ距離と、前のフレームの位置(config.rangeが0なら使わない)
+	float flownDistance_ = 0.0f;
+	Vector3 lastPos_;
+
 	// 命中時のコールバック関数
 	std::function<void(const Vector3&, const Vector3&)> onHit;
 

@@ -1,5 +1,16 @@
 ﻿#include "ShooterConfig.h"
 
+namespace
+{
+	// プレイヤーの弾が消えるまでに飛ぶ距離(1 = 1cm)
+	constexpr float ASTEROID_RANGE = 5000.0f;
+	constexpr float HOUND_RANGE = 6000.0f;
+
+	// 何かに引っかかって飛べなくなった弾も、このフレーム数で消す
+	// (弾が残っている間は次の弾を出せないので、必ず消えるようにする)
+	constexpr float PLAYER_LIFE_FRAMES = 300.0f;
+}
+
 ShooterConfig::ShooterConfig(void) :
 	parameterPath("Data/Parameter/Weapon/Asteroid/"),
 	advanceKey(KEY_TYPE::PlayerMain),
@@ -13,6 +24,7 @@ ShooterConfig::ShooterConfig(void) :
 	speedSpread(0.0f),
 	surround(false),
 	lifeFrames(0.0f),
+	range(0.0f),
 	contactResponse(true),
 	trailColor(0x78ffdc),
 	tint(1.0f, 1.0f, 1.0f)
@@ -47,6 +59,8 @@ ShooterConfig ShooterConfig::MakeAsteroid(void)
 	// 既定値がアステロイド(直進弾)の設定。速さだけ弾ごとにばらけさせる
 	ShooterConfig config;
 	config.speedSpread = 0.4f;
+	config.range = ASTEROID_RANGE;
+	config.lifeFrames = PLAYER_LIFE_FRAMES;
 
 	return config;
 }
@@ -74,6 +88,8 @@ ShooterConfig ShooterConfig::MakeHound(
 	// (加速し続けると曲がりきれなくなるので、一定の速さで飛ばす)
 	config.surround = true;
 	config.speed = 45.0f;
+	config.range = HOUND_RANGE;
+	config.lifeFrames = PLAYER_LIFE_FRAMES;
 
 	return config;
 }

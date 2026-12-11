@@ -50,6 +50,9 @@ struct ShooterConfig
 	// 何にも当たらなかった弾が消えるまでのフレーム数。0なら消えない
 	float lifeFrames;
 
+	// 弾が消えるまでに飛ぶ距離。0なら距離では消えない
+	float range;
+
 	// 当たった時に相手を押すか
 	bool contactResponse;
 

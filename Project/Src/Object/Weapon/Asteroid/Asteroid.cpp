@@ -114,6 +114,8 @@ void Asteroid::Fire(const Vector3& dir, int index, int count)
 	state_ = STATE::Flying;
 	hitConsumed_ = false;
 	lifeLeft_ = config.lifeFrames;
+	flownDistance_ = 0.0f;
+	lastPos_ = trans.pos;
 
 	// 弾ごとに速さをばらけさせる(-1～+1 の乱数を、ばらつきの幅に掛ける)
 	const float random = static_cast<float>(GetRand(2000) - 1000) / 1000.0f;
@@ -193,6 +195,13 @@ void Asteroid::SubUpdate(void)
 	if (config.lifeFrames > 0.0f) {
 		lifeLeft_ -= TimeScale::Get();
 		if (lifeLeft_ <= 0.0f) { Kill(); return; }
+	}
+
+	// 一定の距離を飛んだ弾は消す
+	if (config.range > 0.0f) {
+		flownDistance_ += (trans.pos - lastPos_).Length();
+		lastPos_ = trans.pos;
+		if (flownDistance_ >= config.range) { Kill(); return; }
 	}
 
 	// 軌跡を記録する

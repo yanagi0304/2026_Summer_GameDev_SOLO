@@ -1,5 +1,7 @@
 ﻿#include "ShooterManager.h"
 
+#include <algorithm>
+
 #include "../../../Manager/Input/InputManager.h"
 
 #include "../../../Manager/Camera/CurrentCamera.h"
@@ -152,29 +154,43 @@ int ShooterManager::GetIdleAnimeID(void) const
 
 void ShooterManager::OnEquip(void)
 {
+	equipped_ = true;
+
 	// 照準などを描くようにする(SetIsActive は描画を切り替えなくなった)
 	SetIsDraw(true);
 
-	// 待機状態から始める
-	if (!states_.empty()) { ChangeState(SHOOTER_STATE::Idle); }
+	// 待機状態から始める(前に撃った弾がまだ飛んでいるなら、発射中のまま続ける)
+	if (!states_.empty() && !IsBulletFlying()) { ChangeState(SHOOTER_STATE::Idle); }
 }
 
 void ShooterManager::OnUnequip(void)
 {
+	equipped_ = false;
+
 	// 照準を描かない
 	SetIsDraw(false);
 
-	// 弾を消して、待機状態に戻す
-	if (!states_.empty()) { ChangeState(SHOOTER_STATE::Idle); }
+	// 手元の弾を消して、待機状態に戻す(飛んでいる弾は、そのまま飛ばし続ける)
+	if (!states_.empty() && !IsBulletFlying()) { ChangeState(SHOOTER_STATE::Idle); }
 }
 
 void ShooterManager::SubUpdate(void)
 {
+	// 外れている間は、飛んでいる弾を動かすだけ
+	if (!equipped_) { return; }
+
 	// 現在の状態を更新する
 	states_.at(currentState_)->Update();
 
 	// 入力で次の状態へ進める(入力が空なら、外から Advance() で進める)
-	if (control_.advance && control_.advance()) { Advance(); }
+	// 弾が飛んでいる間は、次の弾を出せない
+	if (control_.advance && control_.advance() && !IsBulletFlying()) { Advance(); }
+}
+
+bool ShooterManager::IsBulletFlying(void) const
+{
+	return std::any_of(bullets_.begin(), bullets_.end(),
+		[](const Asteroid* bullet) { return bullet->GetState() == Asteroid::STATE::Flying; });
 }
 
 void ShooterManager::Advance(void)
