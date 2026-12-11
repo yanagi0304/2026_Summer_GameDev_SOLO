@@ -87,10 +87,10 @@ private:
 	};
 
 	// 弾と煙のひと組を作る(シーンに追加する)
-	std::shared_ptr<BulletSet> CreateBulletSet(void);
+	std::shared_ptr<BulletSet> CreateBulletSet(const ShooterConfig& config);
 
 	// 貸し出せるひと組を取り出す(なければ増やす)
-	std::shared_ptr<BulletSet> AcquireBulletSet(void);
+	std::shared_ptr<BulletSet> AcquireBulletSet(std::vector<std::shared_ptr<BulletSet>>& sets, const ShooterConfig& config);
 
 	// 出現位置を選ぶ。見つからなければfalse
 	bool PickSpawnPos(Vector3& out);
@@ -119,12 +119,18 @@ private:
 	// 弾と煙の組(使い回す)
 	std::vector<std::shared_ptr<BulletSet>> bulletSets;
 
+	// ハウンドの弾と煙の組(使い回す)
+	std::vector<std::shared_ptr<BulletSet>> houndSets;
+
 	// ベイルアウト演出(使い回す。所有はシーン) / 次に使う番号
 	std::vector<BailOut*> bailOuts;
 	int nextBailOut = 0;
 
 	// 敵の弾の設定(速さとダメージは、敵のパラメーターと同じ値)
 	ShooterConfig bulletConfig;
+
+	// 敵のハウンドの設定
+	ShooterConfig houndConfig;
 
 	// 出現させたいのに、位置が見つからず出せていない数
 	int pendingSpawn;

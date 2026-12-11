@@ -47,6 +47,9 @@ struct ShooterConfig
 	// 撃った直後に弾ごとに別の方向へ広がり、目標を囲むように追尾するか
 	bool surround;
 
+	// 囲む弾が追尾し続けるフレーム数。過ぎたらまっすぐ飛ぶ。0ならずっと追尾する
+	float homingFrames;
+
 	// 何にも当たらなかった弾が消えるまでのフレーム数。0なら消えない
 	float lifeFrames;
 
@@ -78,4 +81,8 @@ struct ShooterConfig
 	// 敵が撃つアステロイド用の設定
 	// speed: 弾の速さ(1フレームの移動量) / damage: 弾1個が当たった時のトリオンダメージ
 	static ShooterConfig MakeEnemyAsteroid(float speed, float damage);
+
+	// 敵が撃つハウンド用の設定
+	// getTargetPos: 追尾する目標の座標を返す関数
+	static ShooterConfig MakeEnemyHound(const std::function<std::optional<Vector3>(void)>& getTargetPos);
 };

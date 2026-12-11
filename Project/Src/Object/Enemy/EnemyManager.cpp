@@ -87,7 +87,15 @@ EnemyManager::EnemyManager(const NavGrid& grid, NavManager& nav, const Vector3* 
 		enemyParameter.GetParameter("Init", "BulletDamage"));
 
 	// 弾と煙は、出現のたびに作ると重いので、ここでまとめて作っておく
-	for (int i = 0; i < PREWARM_BULLET_SETS; ++i) { bulletSets.push_back(CreateBulletSet()); }
+	for (int i = 0; i < PREWARM_BULLET_SETS; ++i) { bulletSets.push_back(CreateBulletSet(bulletConfig)); }
+
+	// ハウンドは、目標の胴のあたりを追尾する
+	houndConfig = ShooterConfig::MakeEnemyHound([targetPos]() -> std::optional<Vector3>
+		{
+			if (targetPos == nullptr) { return std::nullopt; }
+			return *targetPos + Vector3(0.0f, TARGET_AIM_HEIGHT, 0.0f);
+		});
+	houndSets.push_back(CreateBulletSet(houndConfig));
 
 	for (int i = 0; i < BAILOUT_NUM; ++i)
 	{
@@ -142,14 +150,17 @@ void EnemyManager::Update(void)
 
 	// 返された弾の組のうち、飛んでいない弾を消す
 	// (敵が解放される時に弾へ触るとシーンの解放順で危ないので、ここで行う。飛んでいる弾はそのまま飛ばす)
-	for (const std::shared_ptr<BulletSet>& set : bulletSets)
+	for (const auto* sets : { &bulletSets, &houndSets })
 	{
-		if (!set->needsCleanup) { continue; }
-		set->needsCleanup = false;
-
-		for (Asteroid* bullet : set->bullets)
+		for (const std::shared_ptr<BulletSet>& set : *sets)
 		{
-			if (bullet->GetState() != Asteroid::STATE::Flying) { bullet->Disappear(); }
+			if (!set->needsCleanup) { continue; }
+			set->needsCleanup = false;
+
+			for (Asteroid* bullet : set->bullets)
+			{
+				if (bullet->GetState() != Asteroid::STATE::Flying) { bullet->Disappear(); }
+			}
 		}
 	}
 
@@ -179,9 +190,9 @@ void EnemyManager::Update(void)
 
 void EnemyManager::CollectBullets(std::vector<Asteroid*>& out)const
 {
-	for (const std::shared_ptr<BulletSet>& set : bulletSets)
+	for (const auto* sets : { &bulletSets, &houndSets })
 	{
-		out.insert(out.end(), set->bullets.begin(), set->bullets.end());
+		for (const std::shared_ptr<BulletSet>& set : *sets) { out.insert(out.end(), set->bullets.begin(), set->bullets.end()); }
 	}
 }
 
@@ -193,7 +204,7 @@ void EnemyManager::BulletSet::EmitSmoke(const Vector3& pos, const Vector3& norma
 	nextSmoke = (nextSmoke + 1) % static_cast<int>(smokes.size());
 }
 
-std::shared_ptr<EnemyManager::BulletSet> EnemyManager::CreateBulletSet(void)
+std::shared_ptr<EnemyManager::BulletSet> EnemyManager::CreateBulletSet(const ShooterConfig& config)
 {
 	// 弾の持ち主は使わないので、どのTransformでもよい(弾より長く生きるものを渡す)
 	static Transform bulletOwner;
@@ -203,7 +214,7 @@ std::shared_ptr<EnemyManager::BulletSet> EnemyManager::CreateBulletSet(void)
 
 	for (int i = 0; i < AsteroidSwarm::BULLET_NUM; ++i)
 	{
-		Asteroid* bullet = new Asteroid(bulletOwner, bulletConfig);
+		Asteroid* bullet = new Asteroid(bulletOwner, config);
 		addActor(bullet);
 		bullet->Disappear();
 
@@ -223,10 +234,10 @@ std::shared_ptr<EnemyManager::BulletSet> EnemyManager::CreateBulletSet(void)
 	return set;
 }
 
-std::shared_ptr<EnemyManager::BulletSet> EnemyManager::AcquireBulletSet(void)
+std::shared_ptr<EnemyManager::BulletSet> EnemyManager::AcquireBulletSet(std::vector<std::shared_ptr<BulletSet>>& sets, const ShooterConfig& config)
 {
 	// 貸し出していなくて、飛んでいる弾もない組を使い回す
-	for (const std::shared_ptr<BulletSet>& set : bulletSets)
+	for (const std::shared_ptr<BulletSet>& set : sets)
 	{
 		if (set->inUse) { continue; }
 
@@ -239,9 +250,9 @@ std::shared_ptr<EnemyManager::BulletSet> EnemyManager::AcquireBulletSet(void)
 	}
 
 	// 足りなければ増やす(普段は読み込み時に作った分で足りる)
-	bulletSets.push_back(CreateBulletSet());
-	bulletSets.back()->inUse = true;
-	return bulletSets.back();
+	sets.push_back(CreateBulletSet(config));
+	sets.back()->inUse = true;
+	return sets.back();
 }
 bool EnemyManager::IsBailOutPlaying(void)const
 {
@@ -330,10 +341,19 @@ void EnemyManager::Spawn(const Vector3& pos)
 	// 弾を撃つ敵には、あらかじめ作った弾を貸す(返す時は、印を付けるだけにする)
 	if (combat.type != Enemy::TYPE::Melee)
 	{
-		const std::shared_ptr<BulletSet> set = AcquireBulletSet();
+		const std::shared_ptr<BulletSet> set = AcquireBulletSet(bulletSets, bulletConfig);
 
 		combat.bullets = set->bullets;
 		combat.releaseBullets = [set]() { set->inUse = false; set->needsCleanup = true; };
+	}
+
+	// 1対1用の敵には、ハウンドの弾も貸す
+	if (combat.type == Enemy::TYPE::Duel)
+	{
+		const std::shared_ptr<BulletSet> set = AcquireBulletSet(houndSets, houndConfig);
+
+		combat.houndBullets = set->bullets;
+		combat.releaseHound = [set]() { set->inUse = false; set->needsCleanup = true; };
 	}
 
 	Enemy* enemy = new Enemy(Enemy::NavContext{ &grid, &nav }, targetPos, pos, &enemies, baseModel, combat);

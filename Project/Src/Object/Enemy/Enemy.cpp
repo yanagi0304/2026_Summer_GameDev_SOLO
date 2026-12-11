@@ -73,6 +73,10 @@ namespace
 	constexpr float DUEL_SHOOT_MIN = 700.0f;
 	constexpr float DUEL_SHOOT_MAX = 5000.0f;
 
+	// 目標が隠れてからこの時間(フレーム)が過ぎたら、見えなくてもハウンドを撃つ / その時に届く距離
+	constexpr float HOUND_HIDDEN_FRAMES = 60.0f;
+	constexpr float HOUND_HIDDEN_MAX = 4000.0f;
+
 	// ずっと追い続ける敵の、視界の距離(上の撃つ距離より長くする)
 	constexpr float ALWAYS_TRACK_SIGHT = 6000.0f;
 
@@ -277,7 +281,7 @@ void Enemy::Load(void)
 		AddState(STATE::Attack, new EnemyAttackState(EnemyAttackState::Params(), *motion, attack));
 
 		// 1対1用の敵は、弾も撃つ
-		if (combat.type == TYPE::Duel) { SetupShootAttack(*motion); }
+		if (combat.type == TYPE::Duel) { SetupShootAttack(*motion); SetupHound(*motion); }
 	}
 
 	// 「待機」->「追跡」(追跡する理由ができたら)
@@ -295,6 +299,8 @@ void Enemy::Load(void)
 	{
 		RegisterStateTransition(STATE::Chase, STATE::Shoot);
 		RegisterStateTransition(STATE::Air, STATE::Shoot);
+		RegisterStateTransition(STATE::Chase, STATE::Hound);
+		RegisterStateTransition(STATE::Air, STATE::Hound);
 	}
 
 #pragma endregion
@@ -350,7 +356,9 @@ void Enemy::SubUpdate(void)
 	if (shootCooldown > 0.0f) { shootCooldown -= TimeScale::Get(); }
 
 	// 弾を撃っている間は、弧月を腰に付ける
-	if (kogetsu != nullptr) { kogetsu->SetSheathed(GetState() == static_cast<int>(STATE::Shoot)); }
+	if (kogetsu != nullptr) { kogetsu->SetSheathed(IsShooting() || airWeapon != nullptr); }
+
+	UpdateAirShoot();
 
 	// 生成演出を進める。終わったら通常の描画に切り替えて、武器を出す
 	if (spawnEffect != nullptr)
@@ -401,7 +409,7 @@ void Enemy::UpdatePerception(void)
 		const Vector3 toTarget = aim - eye;
 
 		// 1) 距離(追跡中は少し遠くまで見える)
-		const bool chasing = IsChasing() || GetState() == static_cast<int>(STATE::Attack) || GetState() == static_cast<int>(STATE::Shoot);
+		const bool chasing = IsChasing() || GetState() == static_cast<int>(STATE::Attack) || IsShooting();
 		const float range = ALWAYS_TRACK ? ALWAYS_TRACK_SIGHT : SIGHT_RANGE * (chasing ? CHASE_SIGHT_RANGE_RATE : 1.0f);
 		bool inSight = toTarget.LengthSq() <= range * range;
 
@@ -473,7 +481,7 @@ void Enemy::SetupShootAttack(GroundMotionController& motion)
 	shooter = new ShooterManager(
 		trans,
 		ShooterConfig::MakeEnemyAsteroid(BULLET_SPEED, BULLET_DAMAGE),
-		[this]() { if (shooter != nullptr) { AnimePlay(shooter->GetIdleAnimeID()); } });
+		[this]() { if (shooter != nullptr && airWeapon == nullptr) { AnimePlay(shooter->GetIdleAnimeID()); } });
 	// 弾は敵ごとに作ると出現が重くなるので、あらかじめ作った弾を借りる(渡されていなければ自分で作る)
 	if (!combat.bullets.empty())
 	{
@@ -518,25 +526,138 @@ void Enemy::SetupShootAttack(GroundMotionController& motion)
 	}
 
 	// 1対1用の敵は、1回撃つごとに追跡へ戻る
-	shoot.canStart = [this]() { return CanStartShoot(); };
+	shoot.canStart = [this]() { return CanStandAndShoot() && CanStartShoot(); };
 	shoot.canContinue = [this]() { return canSeeTarget && shooter->GetShooterState() != SHOOTER_STATE::Fire; };
-	shoot.onFinished = [this]()
-	{
-		shootCooldown = static_cast<float>(DUEL_SHOOT_COOLDOWN_MIN + GetRand(DUEL_SHOOT_COOLDOWN_RANGE));
-		ChangeState(ShouldChase() ? STATE::Chase : STATE::Idle);
-	};
+	shoot.onFinished = [this]() { FinishShoot(); };
 	AddState(STATE::Shoot, new EnemyShootState(params, motion, shoot));
+}
+
+void Enemy::SetupHound(GroundMotionController& motion)
+{
+	// 弾の設定は、借りた弾が持っている(武器側では使わない)
+	hound = new ShooterManager(
+		trans,
+		ShooterConfig::MakeEnemyHound([]() -> std::optional<Vector3> { return std::nullopt; }),
+		[this]() { if (hound != nullptr && airWeapon == nullptr) { AnimePlay(hound->GetIdleAnimeID()); } });
+
+	ShooterManager::BulletSource source;
+	source.bullets = combat.houndBullets;
+	source.onRelease = combat.releaseHound;
+	hound->SetBulletSource(source);
+
+	// プレイヤーと同じく、左手に出す
+	hound->SetHand(WeaponBase::HAND::Left);
+	AddChildActor(hound);
+
+	// 撃つ向きは、弾が目標を見て決める
+	hound->SetControl(ShooterManager::Control());
+	hound->SetIsActive(true);
+
+	EnemyShootState::Params params;
+	params.cubeFrames = SHOOT_CUBE_FRAMES;
+	params.splitFrames = SHOOT_SPLIT_FRAMES;
+	params.recoveryFrames = SHOOT_RECOVERY_FRAMES;
+	params.intervalFrames = SHOOT_INTERVAL_FRAMES;
+
+	EnemyShootState::Callbacks shoot;
+	shoot.canStart = [this]() { return CanStandAndShoot() && CanStartHound(); };
+	shoot.canContinue = [this]() { return hound->GetShooterState() != SHOOTER_STATE::Fire; };
+	shoot.getTargetDirection = [this]() { return targetPos != nullptr ? (*targetPos - trans.pos) : Vector3(0.0f, 0.0f, 0.0f); };
+	shoot.advance = [this]() { hound->Advance(); };
+	shoot.reset = [this]() { hound->Reset(); };
+	shoot.getStep = [this]() { return hound->GetShooterState(); };
+	shoot.onFinished = [this]() { FinishShoot(); };
+	AddState(STATE::Hound, new EnemyShootState(params, motion, shoot));
+}
+
+void Enemy::FinishShoot(void)
+{
+	DecideNextShoot();
+	ChangeState(ShouldChase() ? STATE::Chase : STATE::Idle);
+}
+
+void Enemy::DecideNextShoot(void)
+{
+	// すぐには次を撃たない。次にどちらを撃つかは、その都度ランダムに決める
+	shootCooldown = static_cast<float>(DUEL_SHOOT_COOLDOWN_MIN + GetRand(DUEL_SHOOT_COOLDOWN_RANGE));
+	nextIsHound = GetRand(1) == 0;
+}
+
+bool Enemy::CanStandAndShoot(void)const
+{
+	return airWeapon == nullptr && (IsGroundedLoose() || GetGroundFlag());
+}
+
+void Enemy::UpdateAirShoot(void)
+{
+	if (combat.type != TYPE::Duel) { return; }
+
+	const bool inAirState = GetState() == static_cast<int>(STATE::Air);
+
+	// まだ撃っていなければ、空中にいる時に撃ち始める
+	if (airWeapon == nullptr)
+	{
+		if (!inAirState || IsGroundedLoose() || GetGroundFlag()) { return; }
+
+		ShooterManager* weapon = CanStartHound() ? hound : (CanStartShoot() ? shooter : nullptr);
+		if (weapon == nullptr) { return; }
+
+		// 先に覚えておく(弾を出す時の、地上用のアニメーションを再生しないように)
+		airWeapon = weapon;
+		airWeapon->Reset();
+		airWeapon->Advance();
+		airShootTimer = 0.0f;
+		return;
+	}
+
+	// 斬り始めたら中断する(着地しても、走りながら撃ち終える)
+	if (!inAirState && GetState() != static_cast<int>(STATE::Chase))
+	{
+		airWeapon->Reset();
+		airWeapon = nullptr;
+		return;
+	}
+
+	airShootTimer += TimeScale::Get();
+
+	const SHOOTER_STATE step = airWeapon->GetShooterState();
+	if (airShootTimer < (step == SHOOTER_STATE::Cube ? SHOOT_CUBE_FRAMES : SHOOT_SPLIT_FRAMES)) { return; }
+
+	airWeapon->Advance();
+	airShootTimer = 0.0f;
+
+	// 撃ったら終わり
+	if (airWeapon->GetShooterState() == SHOOTER_STATE::Fire)
+	{
+		airWeapon = nullptr;
+		DecideNextShoot();
+	}
+}
+
+bool Enemy::IsShooting(void)const
+{
+	return GetState() == static_cast<int>(STATE::Shoot) || GetState() == static_cast<int>(STATE::Hound);
+}
+
+bool Enemy::CanStartHound(void)const
+{
+	if (shootCooldown > 0.0f || IsSpawning() || defeated || targetPos == nullptr) { return false; }
+
+	// 隠れている目標には、追尾で回り込ませる
+	const bool hidden = !canSeeTarget && lostFrames >= HOUND_HIDDEN_FRAMES;
+	if (!hidden && !(canSeeTarget && nextIsHound)) { return false; }
+
+	const float distanceSq = (*targetPos - trans.pos).LengthSq();
+	const float maxDistance = hidden ? HOUND_HIDDEN_MAX : DUEL_SHOOT_MAX;
+	return distanceSq >= DUEL_SHOOT_MIN * DUEL_SHOOT_MIN && distanceSq <= maxDistance * maxDistance;
 }
 
 bool Enemy::CanStartShoot(void)const
 {
-	if (shootCooldown > 0.0f || !IsTargetShootable(DUEL_SHOOT_MAX)) { return false; }
+	if (shootCooldown > 0.0f || nextIsHound || !IsTargetShootable(DUEL_SHOOT_MAX)) { return false; }
 
 	// 近ければ斬りに行く
-	if (IsTargetShootable(DUEL_SHOOT_MIN)) { return false; }
-
-	// 立ち止まって撃つので、空中では撃たない
-	return IsGroundedLoose() || GetGroundFlag();
+	return !IsTargetShootable(DUEL_SHOOT_MIN);
 }
 
 bool Enemy::IsTargetShootable(float range)const
@@ -559,10 +680,13 @@ std::optional<Vector3> Enemy::GetShootDirection(void)const
 
 void Enemy::CollectBullets(std::vector<Asteroid*>& out)const
 {
-	if (shooter == nullptr) { return; }
+	for (const ShooterManager* weapon : { shooter, hound })
+	{
+		if (weapon == nullptr) { continue; }
 
-	const std::vector<Asteroid*>& bullets = shooter->GetBullets();
-	out.insert(out.end(), bullets.begin(), bullets.end());
+		const std::vector<Asteroid*>& bullets = weapon->GetBullets();
+		out.insert(out.end(), bullets.begin(), bullets.end());
+	}
 }
 
 Vector3 Enemy::GetChaseGoal(void)const

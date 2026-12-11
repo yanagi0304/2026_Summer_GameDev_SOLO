@@ -61,6 +61,10 @@ public:
 		// 弾を返す時に呼ぶ関数(借りた弾があるときだけ)
 		std::function<void(void)> releaseBullets;
 
+		// ハウンドの弾と、返す時に呼ぶ関数(1対1用の敵だけ)
+		std::vector<Asteroid*> houndBullets;
+		std::function<void(void)> releaseHound;
+
 	};
 
 	/// <param name="nav">経路探索の共有情報</param>
@@ -146,6 +150,9 @@ private:
 		// 射撃(1対1用の敵だけが使う)
 		Shoot,
 
+		// ハウンド(1対1用の敵だけが使う)
+		Hound,
+
 		Max
 	};
 
@@ -222,11 +229,32 @@ private:
 	// 目標が見えていて、指定の距離以内か(射撃型が使う)
 	bool IsTargetShootable(float range)const;
 
-	// 弾を撃ち始めてよいか(1対1用の敵が使う)
+	// 弾を撃ち始めてよいか(地面にいるかは見ない。1対1用の敵が使う)
 	bool CanStartShoot(void)const;
+
+	// ハウンドを撃ち始めてよいか(見えていない目標にも撃てる)
+	bool CanStartHound(void)const;
+
+	// 立ち止まって撃てるか(地面にいて、跳びながら撃っている最中でもない)
+	bool CanStandAndShoot(void)const;
+
+	// 跳びながら撃つ処理
+	void UpdateAirShoot(void);
+
+	// 次の射撃までの間を空けて、次に撃つ武器を決める
+	void DecideNextShoot(void);
+
+	// 弾を撃っている最中か
+	bool IsShooting(void)const;
+
+	// 1回撃ち終わった後の処理
+	void FinishShoot(void);
 
 	// 弾を撃つ向き(目標がいなければ nullopt)
 	std::optional<Vector3> GetShootDirection(void)const;
+
+	// ハウンドの状態を作る
+	void SetupHound(GroundMotionController& motion);
 
 	// 射撃の状態を作る
 	void SetupShootAttack(GroundMotionController& motion);
@@ -302,6 +330,14 @@ private:
 	bool targetOnStreet = true;
 	// 射撃武器(射撃型のみ。プレイヤーと同じ ShooterManager。この敵の子アクターで、弾もこの敵が持つ)
 	ShooterManager* shooter;
+
+	// ハウンド(1対1用の敵だけ) / 次に撃つのはハウンドか
+	ShooterManager* hound = nullptr;
+	bool nextIsHound = false;
+
+	// 跳びながら撃っている武器(撃っていなければnullptr) / 今の段階に入ってからのフレーム数
+	ShooterManager* airWeapon = nullptr;
+	float airShootTimer = 0.0f;
 
 	// 攻撃を受けて赤く光っている残りフレーム
 	float hitFlashFrames = 0.0f;

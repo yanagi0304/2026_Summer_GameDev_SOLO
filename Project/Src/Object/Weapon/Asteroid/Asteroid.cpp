@@ -335,6 +335,9 @@ void Asteroid::UpdateSurround(void)
 	const float turnFrames = flyFrames_ - SURROUND_SPREAD_FRAMES * spreadScale_;
 	if (turnFrames < 0.0f) { return; }
 
+	// 追尾する時間が過ぎたら、まっすぐ飛ぶ
+	if (config.homingFrames > 0.0f && flyFrames_ > config.homingFrames) { return; }
+
 	const float rate = (std::min)(SURROUND_TURN_MAX, SURROUND_TURN_START + SURROUND_TURN_ADD * turnFrames);
 
 	// 目標がいないなら、撃った方向へそろえる

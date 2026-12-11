@@ -10,6 +10,12 @@ namespace
 	constexpr float ASTEROID_DAMAGE = 1.5f;
 	constexpr float HOUND_DAMAGE = 1.2f;
 
+	// 敵のハウンドの、速さ・弾1個のダメージ・追尾し続けるフレーム数
+	// (ずっと追尾するとほぼ避けられないので、途中からまっすぐ飛ばす)
+	constexpr float ENEMY_HOUND_SPEED = 35.0f;
+	constexpr float ENEMY_HOUND_DAMAGE = 0.4f;
+	constexpr float ENEMY_HOUND_HOMING_FRAMES = 90.0f;
+
 	// 何かに引っかかって飛べなくなった弾も、このフレーム数で消す
 	// (弾が残っている間は次の弾を出せないので、必ず消えるようにする)
 	constexpr float PLAYER_LIFE_FRAMES = 300.0f;
@@ -27,6 +33,7 @@ ShooterConfig::ShooterConfig(void) :
 	speed(0.0f),
 	speedSpread(0.0f),
 	surround(false),
+	homingFrames(0.0f),
 	lifeFrames(0.0f),
 	range(0.0f),
 	contactResponse(true),
@@ -54,6 +61,21 @@ ShooterConfig ShooterConfig::MakeEnemyAsteroid(float speed, float damage)
 	// 味方の弾と見分けが付くように赤くする
 	config.trailColor = 0xff6040;
 	config.tint = Vector3(1.0f, 0.35f, 0.25f);
+
+	return config;
+}
+
+ShooterConfig ShooterConfig::MakeEnemyHound(const std::function<std::optional<Vector3>(void)>& getTargetPos)
+{
+	// 当たる相手などは、敵のアステロイドと同じ
+	ShooterConfig config = MakeEnemyAsteroid(ENEMY_HOUND_SPEED, ENEMY_HOUND_DAMAGE);
+
+	// 目標は1人なので、番号は使わない
+	config.getLockOnId = []() { return std::optional<int>(0); };
+	config.getTargetPos = [getTargetPos](int) { return getTargetPos(); };
+
+	config.surround = true;
+	config.homingFrames = ENEMY_HOUND_HOMING_FRAMES;
 
 	return config;
 }
