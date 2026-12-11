@@ -3,8 +3,9 @@
 #include "../../Common/Collider/BoxCollider.h"
 #include "../../../Manager/TimeScale/TimeScale.h"
 
-Shield::Shield(const Transform& ownerTrans, const std::string& parameterPath, const DecreaseTrionFunc& decreaseTrion)
+Shield::Shield(const Transform& ownerTrans, const std::string& parameterPath, const DecreaseTrionFunc& decreaseTrion, COLLIDER_TAG tag)
 	: WeaponBase(ownerTrans, parameterPath, decreaseTrion),
+	tag(tag),
 	offsetPos()
 {
 }
@@ -27,7 +28,7 @@ void Shield::Load(void)
 	SetColliderMobility(COLLIDER_MOBILITY::Movable);
 	SetContactResponseEnabled(false);
 
-	AddCollider(new BoxCollider(COLLIDER_TAG::PlayerShield, BASE_SIZE, Vector3(0.0f, 0.0f, 0.0f)));
+	AddCollider(new BoxCollider(tag, BASE_SIZE, Vector3(0.0f, 0.0f, 0.0f)));
 
 	// 出すまでは、更新・描画・当たり判定をオフにする
 	// (当たり判定はコライダーを追加した後でないと切れない)

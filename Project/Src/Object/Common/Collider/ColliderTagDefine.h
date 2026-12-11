@@ -33,6 +33,10 @@ enum class COLLIDER_TAG
 
 	Shield,
 	AutoShild,
+
+	// 敵のオートシールドの検知範囲
+	EnemyAutoShield,
+
 	PlayerShield,
 
 	Senku,

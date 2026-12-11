@@ -19,6 +19,7 @@ class GroundMotionController;
 class Asteroid;
 class ShooterManager;
 class Grasshopper;
+class AutoShield;
 
 // 敵
 // 目標(プレイヤー)を視界に入れたら、経路探索しながら追いかける
@@ -241,6 +242,9 @@ private:
 	// 跳びながら撃つ処理
 	void UpdateAirShoot(void);
 
+	// シールドを使うかどうかを切り替える
+	void UpdateShield(void);
+
 	// 次の射撃までの間を空けて、次に撃つ武器を決める
 	void DecideNextShoot(void);
 
@@ -334,6 +338,12 @@ private:
 	// ハウンド(1対1用の敵だけ) / 次に撃つのはハウンドか
 	ShooterManager* hound = nullptr;
 	bool nextIsHound = false;
+
+	// オートシールド(1対1用の敵だけ) / 使っているか / 板を出している最中か / 次に使えるまでの残りフレーム
+	AutoShield* autoShield = nullptr;
+	bool shieldOn = false;
+	bool shielding = false;
+	float shieldCooldown = 0.0f;
 
 	// 跳びながら撃っている武器(撃っていなければnullptr) / 今の段階に入ってからのフレーム数
 	ShooterManager* airWeapon = nullptr;

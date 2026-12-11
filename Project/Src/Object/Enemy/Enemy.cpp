@@ -27,6 +27,7 @@
 
 #include "../Weapon/Kogetsu/Kogetsu.h"
 #include "../Weapon/Grasshopper/Grasshopper.h"
+#include "../Weapon/Shield/AutoShield.h"
 #include "../Weapon/Senku/Senku.h"
 #include "../../Manager/Collision/CurrentCollisionManager.h"
 #include "../Common/Effect/PolyDecompose/PolyDecompose.h"
@@ -85,6 +86,16 @@ namespace
 	constexpr float DUEL_SHOOT_START = 90.0f;
 	constexpr int DUEL_SHOOT_COOLDOWN_MIN = 180;
 	constexpr int DUEL_SHOOT_COOLDOWN_RANGE = 120;
+
+	// シールドの板が消えてから、次に使えるまで(フレーム)。この間は弾が通る
+	constexpr float SHIELD_COOLDOWN = 180.0f;
+
+	// トリオンの割合がこれより少なければ、シールドを使わない(シールドで力尽きないように)
+	constexpr float SHIELD_TRION_MIN = 0.1f;
+
+	// 板を出すトリオンの、プレイヤー(1枚5)に対する割合
+	// (ハウンドは囲んでくるので最大8枚出る。防いだ方が損をしないように安くする)
+	constexpr float SHIELD_COST_RATE = 0.4f;
 
 	// 旋空1回で受けるダメージ(弧月と弾のダメージは、攻撃する側が持つ。トリオンは100)
 	constexpr float SENKU_DAMAGE = 30.0f;
@@ -281,7 +292,14 @@ void Enemy::Load(void)
 		AddState(STATE::Attack, new EnemyAttackState(EnemyAttackState::Params(), *motion, attack));
 
 		// 1対1用の敵は、弾も撃つ
-		if (combat.type == TYPE::Duel) { SetupShootAttack(*motion); SetupHound(*motion); }
+		if (combat.type == TYPE::Duel) {
+			SetupShootAttack(*motion);
+			SetupHound(*motion);
+
+			// 弾を防ぐシールド(板を出すたびに、自分のトリオンを使う)
+			autoShield = new AutoShield(trans, [this](float value) { if (GetTrionRatio() > SHIELD_TRION_MIN) { DecreaseTrion(value * SHIELD_COST_RATE); } }, true);
+			AddChildActor(autoShield);
+		}
 	}
 
 	// 「待機」->「追跡」(追跡する理由ができたら)
@@ -359,6 +377,7 @@ void Enemy::SubUpdate(void)
 	if (kogetsu != nullptr) { kogetsu->SetSheathed(IsShooting() || airWeapon != nullptr); }
 
 	UpdateAirShoot();
+	UpdateShield();
 
 	// 生成演出を進める。終わったら通常の描画に切り替えて、武器を出す
 	if (spawnEffect != nullptr)
@@ -384,6 +403,7 @@ void Enemy::Update(void)
 
 	// 倒された後は、その姿勢のまま止まって白く光る
 	if (grasshopper != nullptr) { grasshopper->Hide(); }
+	if (autoShield != nullptr && shieldOn) { shieldOn = false; autoShield->SetIsActive(false); }
 	bailFrame += TimeScale::Get();
 	BailOut::SetBodyGlow(trans.model, bailFrame / BailOut::CHARGE_FRAMES);
 }
@@ -585,7 +605,34 @@ void Enemy::DecideNextShoot(void)
 
 bool Enemy::CanStandAndShoot(void)const
 {
-	return airWeapon == nullptr && (IsGroundedLoose() || GetGroundFlag());
+	return airWeapon == nullptr && !shielding && (IsGroundedLoose() || GetGroundFlag());
+}
+
+void Enemy::UpdateShield(void)
+{
+	if (autoShield == nullptr) { return; }
+
+	if (shieldCooldown > 0.0f) { shieldCooldown -= TimeScale::Get(); }
+
+	// 板が消えたら、しばらく使えない
+	const bool wasShielding = shielding;
+	shielding = shieldOn && autoShield->IsShielding();
+	if (wasShielding && !shielding) { shieldCooldown = SHIELD_COOLDOWN; }
+
+	// 斬っている間や撃っている間は、両手がふさがっているので防げない
+	const bool busy = IsSpawning() || IsShooting() || airWeapon != nullptr || GetState() == static_cast<int>(STATE::Attack);
+	const bool use = !busy && shieldCooldown <= 0.0f && GetTrionRatio() > SHIELD_TRION_MIN;
+	if (use == shieldOn) { return; }
+
+	shieldOn = use;
+	autoShield->SetIsActive(use);
+
+	// 途中でやめた時も、しばらく使えない
+	if (!use && shielding)
+	{
+		shielding = false;
+		shieldCooldown = SHIELD_COOLDOWN;
+	}
 }
 
 void Enemy::UpdateAirShoot(void)
@@ -597,7 +644,7 @@ void Enemy::UpdateAirShoot(void)
 	// まだ撃っていなければ、空中にいる時に撃ち始める
 	if (airWeapon == nullptr)
 	{
-		if (!inAirState || IsGroundedLoose() || GetGroundFlag()) { return; }
+		if (!inAirState || shielding || IsGroundedLoose() || GetGroundFlag()) { return; }
 
 		ShooterManager* weapon = CanStartHound() ? hound : (CanStartShoot() ? shooter : nullptr);
 		if (weapon == nullptr) { return; }

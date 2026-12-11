@@ -17,9 +17,10 @@ namespace
 	}
 }
 
-AutoShield::AutoShield(const Transform& ownerTrans, const DecreaseTrionFunc& decreaseTrion)
+AutoShield::AutoShield(const Transform& ownerTrans, const DecreaseTrionFunc& decreaseTrion, bool isEnemy)
 	:WeaponBase(ownerTrans, decreaseTrion),
-	parameterPath("Data/Parameter/Weapon/Shield/")
+	parameterPath("Data/Parameter/Weapon/Shield/"),
+	isEnemy(isEnemy)
 {
 }
 
@@ -29,7 +30,7 @@ void AutoShield::Load(void)
 	// (コライダーはシーンに追加する時にしか登録されないので、後から増やせない)
 	for (int i = 0; i < MAX_SHIELD_NUM; i++)
 	{
-		Shield* shield = new Shield(ownerTrans, parameterPath, decreaseTrion);
+		Shield* shield = new Shield(ownerTrans, parameterPath, decreaseTrion, isEnemy ? COLLIDER_TAG::Shield : COLLIDER_TAG::PlayerShield);
 
 		AddChildActor(shield);
 
@@ -40,7 +41,7 @@ void AutoShield::Load(void)
 
 #pragma region コライダーの設定
 
-	AddCollider(new CapsuleCollider(COLLIDER_TAG::AutoShild, StartPos, EndPos, SENSOR_RADIUS));
+	AddCollider(new CapsuleCollider(isEnemy ? COLLIDER_TAG::EnemyAutoShield : COLLIDER_TAG::AutoShild, StartPos, EndPos, SENSOR_RADIUS));
 	SetColliderMobility(COLLIDER_MOBILITY::Movable);
 
 	// 検知するだけで、押し出さない
@@ -54,8 +55,8 @@ void AutoShield::Load(void)
 
 void AutoShield::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const CollisionResult& result)
 {
-	// 敵の弾だけに反応する
-	if (other.GetTag() != COLLIDER_TAG::EnemyAsteroid) { return; }
+	// 相手の弾だけに反応する
+	if (other.GetTag() != (isEnemy ? COLLIDER_TAG::Asteroid : COLLIDER_TAG::EnemyAsteroid)) { return; }
 
 	const auto* asteroid = dynamic_cast<const Asteroid*>(other.GetActor());
 	if (asteroid == nullptr) { return; }
@@ -97,8 +98,12 @@ void AutoShield::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, con
 	cluster.halfAngle = std::atan(BASE_HALF_SIZE / SHIELD_RADIUS);
 	cluster.distance = t;
 
-	TimeScale::GetIns().HitStop(2);
-	CurrentCamera::Get().Shake(18.0f, 5);
+	// 敵が防いだ時は、画面を揺らさない
+	if (!isEnemy)
+	{
+		TimeScale::GetIns().HitStop(2);
+		CurrentCamera::Get().Shake(18.0f, 5);
+	}
 
 	clusters.push_back(cluster);
 }
@@ -251,6 +256,11 @@ int AutoShield::FindSlot(const Cluster& cluster, const std::vector<bool>& used) 
 	}
 
 	return -1;
+}
+
+bool AutoShield::IsShielding(void) const
+{
+	return std::any_of(slots.begin(), slots.end(), [](const Slot& slot) { return slot.shield->IsAlive(); });
 }
 
 void AutoShield::HideShields(void)

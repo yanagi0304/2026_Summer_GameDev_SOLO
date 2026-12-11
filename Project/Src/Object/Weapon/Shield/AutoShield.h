@@ -10,7 +10,8 @@ class AutoShield :
     public WeaponBase
 {
 public:
-    AutoShield(const Transform& ownerTrans, const DecreaseTrionFunc& decreaseTrion);
+    // isEnemy: 敵が使うか(プレイヤーの弾を防ぐ)
+    AutoShield(const Transform& ownerTrans, const DecreaseTrionFunc& decreaseTrion, bool isEnemy = false);
     ~AutoShield() override = default;
 
     void Load(void) override;
@@ -22,6 +23,9 @@ public:
 
     //デフォルト描画タイプの設定
     ACTOR_DRAW_TYPE DefaultDrawType(void)const override { return ACTOR_DRAW_TYPE::Alpha; }
+
+    // 板を出している最中か
+    bool IsShielding(void) const;
 
     // 選ばれた時
     void OnEquip(void)override;
@@ -92,6 +96,9 @@ private:
 #pragma endregion
 
     std::string parameterPath;
+
+    // 敵が使うか
+    const bool isEnemy;
 
     // 生成した板(解放は子アクターとして行われる)
     std::vector<Slot> slots;

@@ -9,7 +9,7 @@ class Shield :
 {
 public:
 
-    Shield(const Transform& ownerTrans, const std::string& parameterPath, const DecreaseTrionFunc& decreaseTrion = nullptr);
+    Shield(const Transform& ownerTrans, const std::string& parameterPath, const DecreaseTrionFunc& decreaseTrion = nullptr, COLLIDER_TAG tag = COLLIDER_TAG::PlayerShield);
     ~Shield() override = default;
 
     void Load(void) override;
@@ -48,6 +48,9 @@ private:
 
     // 基準の拡大率のときの、板の大きさ
     const Vector3 BASE_SIZE = GetParameterToVector3("Collider", "Size");
+
+    // 板のタグ(プレイヤーの板か、敵の板か)
+    const COLLIDER_TAG tag;
 
     // 持ち主から見た相対位置
     Vector3 offsetPos;
