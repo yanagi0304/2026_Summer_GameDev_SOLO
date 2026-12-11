@@ -13,6 +13,12 @@
 
 #include "../../resource1.h"
 
+// 配布用アーカイブ(.dxa)の鍵。公開リポジトリに載せないため、このファイルはgitに入れない
+// (無くてもビルドでき、その場合は.dxaを読めないだけ。Tools/MakeDist.ps1が作る)
+#if __has_include("ArchiveKey.h")
+#include "ArchiveKey.h"
+#endif
+
 Application* Application::ins = nullptr;
 
 // コンストラクタ
@@ -52,6 +58,11 @@ void Application::Init(void)
 	SetDoubleStartValidFlag(true);
 
 	SetAlwaysRunFlag(true);
+
+#ifdef ARCHIVE_KEY
+	// 配布用アーカイブ(Data/Model.dxaなど)の鍵を設定する(アーカイブが無ければ、フォルダから読む)
+	SetDXArchiveKeyString(ARCHIVE_KEY);
+#endif
 
 	// DxLibの初期化
 	isInitFail = false;

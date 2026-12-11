@@ -24,3 +24,8 @@ BaseProject 3/BaseProject/Project
 *Log.txt
 
 /Project/Data/Shader/*.cso
+
+# 配布用
+/Project/Src/Application/ArchiveKey.h
+/Project/Dist/
+/Project/Tools/*.exe
