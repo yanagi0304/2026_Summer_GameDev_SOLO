@@ -28,7 +28,8 @@ void Shield::Load(void)
 	SetColliderMobility(COLLIDER_MOBILITY::Movable);
 	SetContactResponseEnabled(false);
 
-	AddCollider(new BoxCollider(tag, BASE_SIZE, Vector3(0.0f, 0.0f, 0.0f)));
+	collider = new BoxCollider(tag, BASE_SIZE, Vector3(0.0f, 0.0f, 0.0f));
+	AddCollider(collider);
 
 	// 出すまでは、更新・描画・当たり判定をオフにする
 	// (当たり判定はコライダーを追加した後でないと切れない)
@@ -48,9 +49,7 @@ void Shield::Create(const Vector3& pos, const Quaternion& rot, float side, float
 	// 見た目と当たり判定を、指定の大きさに合わせる
 	trans.scale = Vector3(BASE_SCALE * side / BASE_SIZE.x, BASE_SCALE * side / BASE_SIZE.y, BASE_SCALE);
 
-	//for (BoxCollider* box : ColliderSerch<BoxCollider>(GetColliders(), COLLIDER_TAG::PlayerShield)) {
-	//	box->SetSize(Vector3(side, side, THICKNESS));
-	//}
+	collider->SetSize(Vector3(side, side, THICKNESS));
 
 	// 持ち主から見た相対位置
 	offsetPos = pos - ownerTrans.pos;

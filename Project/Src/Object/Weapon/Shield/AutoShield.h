@@ -91,7 +91,7 @@ private:
     static constexpr float MAX_HALF_ANGLE_DEG = 35.0f;  // まとめた板の広がりの上限(度)
 
     static constexpr float HOLD_FRAMES = 45.0f;         // 弾がなくなってから、板が消えるまでのフレーム数
-    static constexpr float TRION_COST = 5.0f;           // 板を新しく出すたびに使うトリオン
+    static constexpr float TRION_COST = 1.0f;           // 板を新しく出すたびに使うトリオン
 
 #pragma endregion
 

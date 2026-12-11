@@ -3,6 +3,8 @@
 
 #include "../../Common/AnimationController/CharacterAnimeTypeDefine.h"
 
+class BoxCollider;
+
 // シールドの板1枚。位置・向き・大きさはAutoShieldが決める
 class Shield :
     public WeaponBase
@@ -48,6 +50,9 @@ private:
 
     // 基準の拡大率のときの、板の大きさ
     const Vector3 BASE_SIZE = GetParameterToVector3("Collider", "Size");
+
+    // 当たり判定(所有はActorBase側)
+    BoxCollider* collider = nullptr;
 
     // 板のタグ(プレイヤーの板か、敵の板か)
     const COLLIDER_TAG tag;

@@ -36,6 +36,9 @@ public:
     // 一振りごとの番号(同じ一振りで何度も当たらないようにするのに使う)
     int GetCutId(void) const { return cutId; }
 
+    // 飛んでいられる時間(フレーム)を変える
+    void SetLifeFrames(float frames) { lifeFrames = frames; }
+
     // 飛ぶ向き
     const Vector3& GetMoveDir(void) const { return moveDir; }
 
@@ -88,6 +91,9 @@ private:
     // この一振りで、ヒット演出を出したか(1回だけ出す)
     bool hitEffectDone = false;
     float lifeLeft = 0.0f;
+
+    // 飛んでいられる時間(フレーム)
+    float lifeFrames = LIFE_FRAMES;
 
     // 斬撃の見た目（頂点シェーダーで描く。子アクターとして持つ）
     SenkuSlash* slashEffect = nullptr;

@@ -249,6 +249,9 @@ private:
 	// 旋空の状態を作る
 	void SetupSenku(GroundMotionController& motion);
 
+	// 目標がビルに挟まれた所にいるか
+	bool IsTargetBetweenBuildings(void)const;
+
 	// 旋空を撃ち始めてよいか(ビルごと斬れるので、見えていない目標にも撃てる)
 	bool CanStartSenku(void)const;
 

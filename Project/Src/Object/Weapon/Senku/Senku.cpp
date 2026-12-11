@@ -101,7 +101,7 @@ void Senku::Fire(const Quaternion& camRot, float screenAngle)
 	trans.SetRotation(boxRot);
 
 	state = STATE::Flying;
-	lifeLeft = LIFE_FRAMES;
+	lifeLeft = lifeFrames;
 
 	hitEffectDone = false;
 
@@ -122,7 +122,7 @@ void Senku::Fire(const Quaternion& camRot, float screenAngle)
 	if (body != nullptr) { body->SetVelocity(moveDir * SPEED); }
 
 	// ŽaŒ‚‚ÌŒ©‚½–Ú‚ðo‚·
-	if (slashEffect != nullptr) { slashEffect->Emit(trans.pos, moveDir, bladeAxis, LIFE_FRAMES / 60.0f); }
+	if (slashEffect != nullptr) { slashEffect->Emit(trans.pos, moveDir, bladeAxis, lifeFrames / 60.0f); }
 }
 
 void Senku::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const CollisionResult& result)

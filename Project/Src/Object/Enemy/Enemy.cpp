@@ -89,9 +89,21 @@ namespace
 	constexpr int DUEL_SHOOT_COOLDOWN_MIN = 180;
 	constexpr int DUEL_SHOOT_COOLDOWN_RANGE = 120;
 
-	// 旋空を撃つ距離(飛ぶ距離は約1350) / 次に撃つまで(フレーム。最小と、ばらつきの幅)
+	// 敵の旋空が飛ぶ時間(フレーム。1フレームに90進むので、約2700届く)
+	constexpr float SENKU_LIFE_FRAMES = 30.0f;
+
+	// 旋空を撃つ距離(届く距離より短くする) / 次に撃つまで(フレーム。最小と、ばらつきの幅)
 	constexpr float SENKU_MIN = 300.0f;
-	constexpr float SENKU_MAX = 1200.0f;
+	constexpr float SENKU_MAX = 2500.0f;
+
+	// 開けた場所にいる目標には、この距離まで近づいてから撃つ
+	constexpr float SENKU_OPEN_MAX = 1200.0f;
+
+	// 目標がビルの陰に隠れてから、旋空を撃つまで(フレーム。ハウンドより先に撃つ)
+	constexpr float SENKU_HIDDEN_FRAMES = 20.0f;
+
+	// 両側のこの距離以内にビルがあれば、ビルの間にいるとみなす
+	constexpr float BETWEEN_DISTANCE = 800.0f;
 	constexpr int SENKU_COOLDOWN_MIN = 300;
 	constexpr int SENKU_COOLDOWN_RANGE = 180;
 
@@ -104,9 +116,9 @@ namespace
 	// トリオンの割合がこれより少なければ、シールドを使わない(シールドで力尽きないように)
 	constexpr float SHIELD_TRION_MIN = 0.1f;
 
-	// 板を出すトリオンの、プレイヤー(1枚5)に対する割合
-	// (ハウンドは囲んでくるので最大8枚出る。防いだ方が損をしないように安くする)
-	constexpr float SHIELD_COST_RATE = 0.4f;
+	// 板を出すトリオンの、プレイヤー(1枚1)に対する割合
+	// (自動で防ぐ敵が固くなりすぎないように、プレイヤーより多く使わせる)
+	constexpr float SHIELD_COST_RATE = 2.0f;
 
 	// 旋空1回で受けるダメージ(弧月と弾のダメージは、攻撃する側が持つ。トリオンは100)
 	constexpr float SENKU_DAMAGE = 30.0f;
@@ -608,6 +620,7 @@ void Enemy::SetupSenku(GroundMotionController& motion)
 
 	// 手元に付いて回らせておく(当たり判定は、飛ばすまで出ない)
 	senku->SetIsActive(true);
+	senku->SetLifeFrames(SENKU_LIFE_FRAMES);
 
 	// 弧月を大きく振って、途中で飛ばす
 	EnemyAttackState::Params params;
@@ -633,12 +646,41 @@ bool Enemy::CanStartSenku(void)const
 {
 	if (senkuCooldown > 0.0f || IsSpawning() || defeated || targetPos == nullptr || !CanStandAndShoot()) { return false; }
 
-	// 隠れていても、ビルごと斬る
-	if (!canSeeTarget && lostFrames < HOUND_HIDDEN_FRAMES) { return false; }
-
 	const float distanceSq = (*targetPos - trans.pos).LengthSq();
-	return distanceSq >= SENKU_MIN * SENKU_MIN && distanceSq <= SENKU_MAX * SENKU_MAX;
+	if (distanceSq < SENKU_MIN * SENKU_MIN || distanceSq > SENKU_MAX * SENKU_MAX) { return false; }
+
+	// ビルの陰に隠れたら、ビルごと斬る
+	if (!canSeeTarget) { return lostFrames >= SENKU_HIDDEN_FRAMES; }
+
+	// 見えていれば、近い時か、ビルの間に入った時に撃つ
+	return distanceSq <= SENKU_OPEN_MAX * SENKU_OPEN_MAX || IsTargetBetweenBuildings();
 }
+
+bool Enemy::IsTargetBetweenBuildings(void)const
+{
+	if (!CurrentCollisionManager::Exists()) { return false; }
+
+	const Vector3 origin = *targetPos + Vector3(0.0f, TARGET_AIM_HEIGHT, 0.0f);
+
+	// その向きの近くにビルがあるか
+	const auto hitsBuilding = [&](const Vector3& dir)
+	{
+		RaycastHit hit;
+		return CurrentCollisionManager::Get().RaycastObstacle(origin, dir, BETWEEN_DISTANCE, hit, this)
+			&& hit.collider->GetTag() == COLLIDER_TAG::Mannequin;
+	};
+
+	// 向かい合う2方向の、両方にビルがあれば挟まれている(45度ずつ、4組を調べる)
+	for (int i = 0; i < 4; ++i)
+	{
+		const float angle = DX_PI_F * 0.25f * i;
+		const Vector3 dir(std::cos(angle), 0.0f, std::sin(angle));
+		if (hitsBuilding(dir) && hitsBuilding(dir * -1.0f)) { return true; }
+	}
+
+	return false;
+}
+
 
 void Enemy::FireSenku(void)
 {
