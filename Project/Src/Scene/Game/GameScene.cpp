@@ -48,7 +48,7 @@ namespace
 	constexpr float LOCK_AIM_HEIGHT = 120.0f;
 
 	// 目的の文章
-	const char* const OBJECTIVE_TEXT = "敵をすべて倒せ！";
+	const char* const OBJECTIVE_TEXT = "敵を倒せ！";
 
 	// 開始時に目的を大きく出すフレーム(出始め / 消え終わり)と、出る時・消える時にかけるフレーム
 	constexpr int OBJECTIVE_START = 30;
@@ -203,9 +203,12 @@ void GameScene::DrawObjective(void)const
 		SetDrawBlendMode(DX_BLENDMODE_ALPHA, static_cast<int>(255 * rate));
 		DrawCenterString(OBJECTIVE_BAND_Y + 25, OBJECTIVE_TEXT, 0xffffff, Font::GetIns().GetFont(FontKinds::Marumiya80));
 
-		char text[64];
-		snprintf(text, sizeof(text), "全%dウェーブ", wave.GetWaveTotal());
-		DrawCenterString(OBJECTIVE_BAND_Y + 120, text, 0x60b8ff, Font::GetIns().GetFont(FontKinds::Marumiya40));
+		// 1ウェーブだけなら、ウェーブ数は出さない
+		if (wave.GetWaveTotal() > 1) {
+			char text[64];
+			snprintf(text, sizeof(text), "全%dウェーブ", wave.GetWaveTotal());
+			DrawCenterString(OBJECTIVE_BAND_Y + 120, text, 0x60b8ff, Font::GetIns().GetFont(FontKinds::Marumiya40));
+		}
 
 		SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 		return;
@@ -225,7 +228,8 @@ void GameScene::DrawObjective(void)const
 	DrawCenterString(20, OBJECTIVE_TEXT, 0xffffff, Font::GetIns().GetFont(FontKinds::Marumiya40));
 
 	char text[64];
-	if (wave.GetPhase() == WaveController::Phase::Resting) { snprintf(text, sizeof(text), "まもなく次の敵が来る"); }
+	if (wave.GetPhase() == WaveController::Phase::Resting) { snprintf(text, sizeof(text), "まもなく敵が来る"); }
+	else if (wave.GetWaveTotal() <= 1) { snprintf(text, sizeof(text), "残り %d体", enemyManager->GetAliveCount() + wave.GetRemainingToSpawn()); }
 	else {
 		// 残りの数は、これから出てくる敵も含める
 		snprintf(text, sizeof(text), "ウェーブ %d / %d　残り %d体",

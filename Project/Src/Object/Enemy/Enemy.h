@@ -18,6 +18,7 @@ class Kogetsu;
 class GroundMotionController;
 class Asteroid;
 class ShooterManager;
+class Grasshopper;
 
 // 敵
 // 目標(プレイヤー)を視界に入れたら、経路探索しながら追いかける
@@ -135,6 +136,10 @@ private:
 
 		Idle,
 		Chase,
+
+		// 跳びながら追跡(屋上や空中の目標を追う)
+		Air,
+
 		Attack,
 
 		Max
@@ -191,6 +196,18 @@ private:
 
 	// 追跡を続けるべきか(見えている、または見失ってからまだ間もない)
 	bool ShouldChase(void)const;
+
+	// 跳んで追うべきか(自分か目標が、屋上や空中にいる)を更新する
+	void UpdateAirChase(void);
+
+	// 目標の足場を調べて、敵が思っている目標の高さを更新する
+	void UpdateGoalHeight(void);
+
+	// 地上(経路探索のグリッドの床の上)にいるか。空中なら、真下が地上か
+	bool IsOverStreet(const Vector3& pos)const;
+
+	// グラスホッパーで跳ぶ(tilt: 傾ける方向)
+	void Hop(const Vector3& tilt);
 
 	// 追う目標の座標(見えていれば現在位置、見えなければ最後に見た位置)
 	Vector3 GetChaseGoal(void)const;
@@ -257,6 +274,25 @@ private:
 	// 弧月(Actorの所有は、この敵の子アクター)
 	Kogetsu* kogetsu;
 
+	// グラスホッパー(Actorの所有は、この敵の子アクター) / 消えるまでの残りフレーム
+	Grasshopper* grasshopper = nullptr;
+	float grasshopperFrames = 0.0f;
+
+	// 跳んで追うべきか / 次に調べるまでの残りフレーム / 目標がずっと高い所にいるフレーム数
+	bool needAirChase = false;
+	float airCheckTimer = 0.0f;
+	float highFrames = 0.0f;
+
+	// 敵が思っている目標の高さ(跳んだだけでは変えず、変わる時も少し遅れて気づく)
+	float goalHeight = 0.0f;
+	bool goalHeightValid = false;
+
+	// 目標が足場を離れてからのフレーム数 / 高さが変わったことに気づくまでの残りフレーム
+	float targetAirFrames = 0.0f;
+	float reactFrames = 0.0f;
+
+	// 目標が最後に地上にいたか
+	bool targetOnStreet = true;
 	// 射撃武器(射撃型のみ。プレイヤーと同じ ShooterManager。この敵の子アクターで、弾もこの敵が持つ)
 	ShooterManager* shooter;
 

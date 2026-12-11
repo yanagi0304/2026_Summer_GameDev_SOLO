@@ -25,11 +25,29 @@ public:
     //デフォルト描画タイプの設定
     ACTOR_DRAW_TYPE DefaultDrawType(void)const override { return ACTOR_DRAW_TYPE::Alpha; }
 
+    // プレイヤーの入力で操作するか(敵が使う時はfalseにして、Placeで出す)
+    void SetUserControl(bool value) { userControl_ = value; }
+
+    // 持ち主の足元に出す
+    // tilt: 傾ける方向(ワールド。x, z だけ使う。長さ1で一番傾き、0なら真上へ飛ぶ)
+    void Place(const Vector3& tilt);
+
+    // 消す
+    void Hide(void);
+
+    // 踏んだ相手を飛ばす速度
+    Vector3 GetLaunchVelocity(void) const;
+
 private:
 
     //武器生成
     void Create(void);
 
+    // プレイヤーの入力で操作するか
+    bool userControl_ = true;
+
+    // 踏んだ相手を飛ばす速さ
+    static constexpr float LAUNCH_SPEED = 40.0f;
     //入力方向取得
     Vector3 InputVec(void) const;
 

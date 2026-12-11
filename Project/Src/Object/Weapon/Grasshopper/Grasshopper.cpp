@@ -36,11 +36,9 @@ void Grasshopper::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, co
 
 	if (other.GetTag() != COLLIDER_TAG::Player && other.GetTag() != COLLIDER_TAG::Enemy) { return; }
 
-	const VECTOR localUp = VGet(0.0f, 1.0f, 0.0f);
-	const Vector3 launchDir = VNorm(VTransformSR(localUp, rotationMat));
-
 	// 飛ばす速度ベクトル
-	const Vector3 launchVelocity = launchDir * 40.0f;
+	const Vector3 launchVelocity = GetLaunchVelocity();
+	const Vector3 launchDir = launchVelocity.Normalized();
 	other.GetActor()->Launch(launchVelocity);
 
 	// プレイヤーなら、専用のステートに入れる(真上なら最初から移動できる)
@@ -62,11 +60,31 @@ void Grasshopper::OnUnequip(void)
 	SetIsDraw(false);
 }
 
+Vector3 Grasshopper::GetLaunchVelocity(void) const
+{
+	return Vector3(VNorm(VTransformSR(VGet(0.0f, 1.0f, 0.0f), rotationMat))) * LAUNCH_SPEED;
+}
+
+void Grasshopper::Hide(void)
+{
+	SetIsDraw(false);
+	SetJudgeFlg(false);
+}
+
 void Grasshopper::Create(void)
+{
+	// 入力の方向へ、カメラから見て傾ける
+	Vector3 input = InputVec();
+	input.TransMatOwn(MGetRotY(CurrentCamera::Get().GetRotation().GetYaw()));
+
+	Place(input);
+}
+
+void Grasshopper::Place(const Vector3& tilt)
 {
 	SetIsDraw(true);
 	SetJudgeFlg(true);
-	decreaseTrion(1.0f);
+	UseTrion(1.0f);
 	// 動的オブジェクトとしての処理を有効にする
 	SetColliderMobility(COLLIDER_MOBILITY::Movable);
 	MV1SetOpacityRate(trans.model, 0.4f);
@@ -78,13 +96,9 @@ void Grasshopper::Create(void)
 			Vector3::YZonly(1.0f, 0.0f)
 		);
 	static constexpr float TILT_MAX_DEG = 40.0f;
-	// 入力ベクトル
-	auto input = InputVec();
 
-	input.TransMatOwn(MGetRotY(CurrentCamera::Get().GetRotation().GetYaw()));
-
-	const Quaternion tiltX = Quaternion::FromRotationX(Deg2Rad(input.z * TILT_MAX_DEG));
-	const Quaternion tiltZ = Quaternion::FromRotationZ(Deg2Rad(-input.x * TILT_MAX_DEG));
+	const Quaternion tiltX = Quaternion::FromRotationX(Deg2Rad(tilt.z * TILT_MAX_DEG));
+	const Quaternion tiltZ = Quaternion::FromRotationZ(Deg2Rad(-tilt.x * TILT_MAX_DEG));
 
 	// ローカル回転を合成
 	const Quaternion localRotation = tiltZ * tiltX;
@@ -107,7 +121,7 @@ void Grasshopper::SubInit(void)
 
 void Grasshopper::SubUpdate(void)
 {
-	if (Input::GetIns().GetInfo(KEY_TYPE::PlayerMain).down)
+	if (userControl_ && Input::GetIns().GetInfo(KEY_TYPE::PlayerMain).down)
 	{
 		Create();
 	}

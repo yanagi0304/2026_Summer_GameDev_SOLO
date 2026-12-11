@@ -29,14 +29,11 @@ namespace
 	// ウェーブの内容(敵の数, 1体ずつ出す間隔[フレーム])
 	const std::vector<WaveController::Wave> WAVES =
 	{
-		{ 2, 60.0f },
-		{ 4, 45.0f },
-		{ 6, 30.0f },
-		{ 8, 30.0f },
+		{ 1, 60.0f },
 	};
 
 	// 各ウェーブの敵のうち、射撃型の数(WAVESと同じ順番。残りは近接型)
-	const std::vector<int> SHOOTERS_PER_WAVE = { 1, 1, 2, 3 };
+	const std::vector<int> SHOOTERS_PER_WAVE = { 0 };
 
 	// 出現位置の、目標からの距離の範囲
 	constexpr float SPAWN_MIN_DIST = 2000.0f;
@@ -57,7 +54,7 @@ namespace
 	constexpr float FALL_LIMIT = 1000.0f;
 
 	// 読み込み時に作っておく、弾と煙の組の数(同時に出る射撃型の数 + 敵が倒れた後も飛んでいる弾の分)
-	constexpr int PREWARM_BULLET_SETS = 4;
+	constexpr int PREWARM_BULLET_SETS = 1;
 
 	// 1組に入れる煙の数
 	constexpr int SMOKE_PER_SET = 6;

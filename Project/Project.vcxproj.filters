@@ -98,6 +98,7 @@
     <ClCompile Include="Src\Object\Enemy\EnemyManager.cpp" />
     <ClCompile Include="Src\Object\Enemy\Enemy.cpp" />
     <ClCompile Include="Src\Object\Enemy\State\EnemyIdleState.cpp" />
+    <ClCompile Include="Src\Object\Enemy\State\EnemyAirState.cpp" />
     <ClCompile Include="Src\Object\Enemy\State\EnemyChaseState.cpp" />
     <ClCompile Include="Src\Object\Enemy\State\EnemyShootState.cpp" />
     <ClCompile Include="Src\Object\Enemy\State\EnemyAttackState.cpp" />
@@ -254,6 +255,7 @@
     <ClInclude Include="Src\Object\Enemy\EnemyManager.h" />
     <ClInclude Include="Src\Object\Enemy\Enemy.h" />
     <ClInclude Include="Src\Object\Enemy\State\EnemyIdleState.h" />
+    <ClInclude Include="Src\Object\Enemy\State\EnemyAirState.h" />
     <ClInclude Include="Src\Object\Enemy\State\EnemyChaseState.h" />
     <ClInclude Include="Src\Object\Enemy\State\EnemyShootState.h" />
     <ClInclude Include="Src\Object\Enemy\State\EnemyAttackState.h" />

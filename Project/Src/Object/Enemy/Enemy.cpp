@@ -18,6 +18,7 @@
 #include "Navigation/NavManager.h"
 #include "State/EnemyIdleState.h"
 #include "State/EnemyChaseState.h"
+#include "State/EnemyAirState.h"
 #include "State/EnemyAttackState.h"
 #include "State/EnemyShootState.h"
 
@@ -25,9 +26,47 @@
 #include "../Weapon/Manager/ShooterManager.h"
 
 #include "../Weapon/Kogetsu/Kogetsu.h"
+#include "../Weapon/Grasshopper/Grasshopper.h"
+#include "../../Manager/Collision/CurrentCollisionManager.h"
 #include "../Common/Effect/PolyDecompose/PolyDecompose.h"
 #include "../Common/Effect/BailOut/BailOut.h"
 #include "../../Manager/Camera/CurrentCamera.h"
+
+namespace
+{
+	// 見失わずに、目標をずっと追い続けるか(1対1なので、町のどこにいても追ってくる)
+	constexpr bool ALWAYS_TRACK = true;
+
+	// 地上での追跡の速さ
+	constexpr float CHASE_SPEED = 12.0f;
+
+	// ジャンプの速さ(プレイヤーと同じ)
+	constexpr float JUMP_SPEED = 30.0f;
+
+	// グラスホッパーを出しておく時間(フレーム)
+	constexpr float GRASSHOPPER_FRAMES = 30.0f;
+
+	// 跳んで追うべきかを調べる間隔(フレーム)
+	constexpr float AIR_CHECK_INTERVAL = 10.0f;
+
+	// 床の高さがこれより違えば、地上ではないとみなす
+	constexpr float STREET_HEIGHT = 150.0f;
+
+	// 目標がこれより高い所に、この時間(フレーム)いたら、下が地上でも跳んで追う
+	constexpr float HIGH_TARGET = 600.0f;
+	constexpr float HIGH_TARGET_FRAMES = 60.0f;
+
+	// 目標が足場からこれより離れたら、跳んでいるとみなす
+	constexpr float TARGET_AIR_HEIGHT = 60.0f;
+
+	// 目標がこの時間(フレーム)より長く跳んでいたら、飛び続けているとみなして高さを追う
+	// (普通のジャンプは約67フレームで着地するので、それには反応しない)
+	constexpr float TARGET_FLY_FRAMES = 80.0f;
+
+	// 目標の高さがこれより変わったら、気づくまでに時間がかかる(フレーム。最小と、ばらつきの幅)
+	constexpr float REACT_HEIGHT = 100.0f;
+	constexpr int REACT_FRAMES_MIN = 25;
+	constexpr int REACT_FRAMES_RANGE = 20;}
 
 Enemy::Enemy(const NavContext& nav, const Vector3* targetPos, const Vector3& spawnPos, const std::vector<Enemy*>* peers, int baseModel, const Combat& combat) :
 	CharacterBase(PARAMETER_PATH),
@@ -82,6 +121,7 @@ void Enemy::Load(void)
 	motion->SetAirAcceleration(3.0f);
 	motion->SetMomentumSteering(0.2f);
 	motion->SetMomentumThreshold(40.0f);
+	motion->SetJumpSpeed(JUMP_SPEED);
 
 #pragma endregion
 
@@ -139,17 +179,48 @@ void Enemy::Load(void)
 	);
 
 	// 追跡状態
+	EnemyChaseState::Params chaseParams;
+	chaseParams.moveSpeed = CHASE_SPEED;
 	chaseState = new EnemyChaseState(
-		EnemyChaseState::Params(),
+		chaseParams,
 		*motion,
 		*nav.manager,
 		[this]() { return trans.pos; },
 		[this]() { return GetChaseGoal(); },
 		[this]() { return ShouldChase(); },
 		[this]() { return ComputeSeparation(); },
-		[this]() { AnimePlay(CHARACTER_ANIME::WALK); }
+		[this]() { AnimePlay(CHARACTER_ANIME::RUN); }
 	);
 	AddState(STATE::Chase, chaseState);
+
+	// グラスホッパー(入力では動かさず、跳ぶ時にこちらで出す)
+	grasshopper = new Grasshopper(trans, nullptr);
+	grasshopper->SetUserControl(false);
+	AddChildActor(grasshopper);
+	grasshopper->SetIsActive(true);
+
+	// 跳びながら追跡する状態
+	EnemyAirState::Callbacks air;
+	air.getPos = [this]() { return trans.pos; };
+	air.getVelocity = [this]() { return GetPhysicsBody()->GetVelocity(); };
+	air.getGoal = [this]()
+	{
+		Vector3 goal = GetChaseGoal();
+		if (goalHeightValid) { goal.y = goalHeight; }
+		return goal;
+	};
+	air.isNeeded = [this]() { return needAirChase && ShouldChase(); };
+	air.isBlocked = [this](const Vector3& origin, const Vector3& direction, float distance)
+	{
+		RaycastHit hit;
+		return CurrentCollisionManager::Exists()
+			&& CurrentCollisionManager::Get().RaycastObstacle(origin, direction, distance, hit, this);
+	};
+	air.hop = [this](const Vector3& tilt) { Hop(tilt); };
+	air.onFinished = [this]() { ChangeState(ShouldChase() ? STATE::Chase : STATE::Idle); };
+	air.playAnimeRun = [this]() { AnimePlay(CHARACTER_ANIME::RUN); };
+	air.playAnimeAir = [this]() { AnimePlay(CHARACTER_ANIME::JUMPING); };
+	AddState(STATE::Air, new EnemyAirState(EnemyAirState::Params(), *motion, air));
 
 	// 攻撃の準備(射撃型は弾を撃ち、近接型は弧月で斬る。どちらもSTATE::Attackを使う)
 	if (combat.type == TYPE::Shooter)
@@ -189,6 +260,9 @@ void Enemy::Load(void)
 	// 攻撃できる状況になったら攻撃へ(攻撃が終わったら、状態の中から次の状態へ移る)
 	RegisterStateTransition(STATE::Idle, STATE::Attack);
 	RegisterStateTransition(STATE::Chase, STATE::Attack);
+	// 目標が屋上や空中にいたら、跳んで追う(地上に戻ったら、状態の中から追跡へ移る)
+	RegisterStateTransition(STATE::Chase, STATE::Air);
+	RegisterStateTransition(STATE::Air, STATE::Attack);
 
 #pragma endregion
 }
@@ -221,6 +295,14 @@ void Enemy::SubUpdate(void)
 {
 	// 状態の更新(BaseUpdate)より先に、目標が見えているかを更新しておく
 	UpdatePerception();
+	UpdateAirChase();
+
+	// 踏み終わったグラスホッパーを消す
+	if (grasshopperFrames > 0.0f)
+	{
+		grasshopperFrames -= TimeScale::Get();
+		if (grasshopperFrames <= 0.0f) { grasshopper->Hide(); }
+	}
 
 	if (attackCooldown > 0.0f) { attackCooldown -= TimeScale::Get(); }
 
@@ -247,6 +329,7 @@ void Enemy::Update(void)
 	}
 
 	// 倒された後は、その姿勢のまま止まって白く光る
+	if (grasshopper != nullptr) { grasshopper->Hide(); }
 	bailFrame += TimeScale::Get();
 	BailOut::SetBodyGlow(trans.model, bailFrame / BailOut::CHARGE_FRAMES);
 }
@@ -258,14 +341,14 @@ bool Enemy::IsBodyGone(void)const
 
 bool Enemy::IsChasing(void)const
 {
-	return GetState() == static_cast<int>(STATE::Chase);
+	return GetState() == static_cast<int>(STATE::Chase) || GetState() == static_cast<int>(STATE::Air);
 }
 
 void Enemy::UpdatePerception(void)
 {
 	canSeeTarget = false;
 
-	if (targetPos != nullptr && nav.grid != nullptr)
+	if (targetPos != nullptr)
 	{
 		const Vector3 eye = trans.pos + Vector3(0.0f, EYE_HEIGHT, 0.0f);
 		const Vector3 aim = *targetPos + Vector3(0.0f, TARGET_AIM_HEIGHT, 0.0f);
@@ -291,7 +374,14 @@ void Enemy::UpdatePerception(void)
 		}
 
 		// 3) 遮蔽(ビルなどの陰に入っていないか)
-		canSeeTarget = inSight && nav.grid->HasLineOfSight(eye, aim);
+		// (屋上や空中の目標もあるので、グリッドではなく、実際の形にレイを飛ばして調べる)
+		if (inSight)
+		{
+			const float length = toTarget.Length();
+			RaycastHit hit;
+			canSeeTarget = length < 1.0f || !CurrentCollisionManager::Exists()
+				|| !CurrentCollisionManager::Get().RaycastObstacle(eye, toTarget / length, length, hit, this);
+		}
 	}
 
 	if (canSeeTarget)
@@ -310,6 +400,8 @@ bool Enemy::ShouldChase(void)const
 {
 	// 生成演出中は動かない
 	if (IsSpawning()) { return false; }
+
+	if (ALWAYS_TRACK) { return targetPos != nullptr; }
 
 	if (canSeeTarget) { return true; }
 
@@ -404,8 +496,85 @@ void Enemy::CollectBullets(std::vector<Asteroid*>& out)const
 
 Vector3 Enemy::GetChaseGoal(void)const
 {
-	if (canSeeTarget && targetPos != nullptr) { return *targetPos; }
+	if ((ALWAYS_TRACK || canSeeTarget) && targetPos != nullptr) { return *targetPos; }
 	return lastKnownPos;
+}
+
+void Enemy::UpdateAirChase(void)
+{
+	if (targetPos == nullptr) { needAirChase = false; return; }
+
+	const float timeScale = TimeScale::Get();
+
+	UpdateGoalHeight();
+
+	// 目標がずっと高い所にいるか(グラスホッパーで飛び続けているなど)
+	highFrames = (targetPos->y - trans.pos.y > HIGH_TARGET) ? highFrames + timeScale : 0.0f;
+
+	airCheckTimer -= timeScale;
+	if (airCheckTimer > 0.0f) { return; }
+	airCheckTimer = AIR_CHECK_INTERVAL;
+
+	needAirChase = highFrames >= HIGH_TARGET_FRAMES || !IsOverStreet(trans.pos) || !targetOnStreet;
+}
+
+void Enemy::UpdateGoalHeight(void)
+{
+	const float timeScale = TimeScale::Get();
+	if (timeScale <= 0.0f || !CurrentCollisionManager::Exists()) { return; }
+
+	if (!goalHeightValid)
+	{
+		goalHeight = targetPos->y;
+		goalHeightValid = true;
+	}
+
+	// 目標が足場の上にいるか
+	RaycastHit hit;
+	const bool standing = CurrentCollisionManager::Get().RaycastObstacle(
+		*targetPos + Vector3(0.0f, 50.0f, 0.0f), Vector3(0.0f, -1.0f, 0.0f), 50.0f + TARGET_AIR_HEIGHT, hit, this);
+	targetAirFrames = standing ? 0.0f : targetAirFrames + timeScale;
+
+	// 跳んでいる間は、最後に立っていた足場の高さのまま考える
+	const bool flying = targetAirFrames >= TARGET_FLY_FRAMES;
+	if (!standing && !flying) { return; }
+
+	const float height = standing ? hit.point.y : targetPos->y;
+
+	// 大きく変わった時は、少し遅れて気づく
+	if (std::abs(height - goalHeight) > REACT_HEIGHT)
+	{
+		if (reactFrames <= 0.0f) { reactFrames = static_cast<float>(REACT_FRAMES_MIN + GetRand(REACT_FRAMES_RANGE)); }
+
+		reactFrames -= timeScale;
+		if (reactFrames > 0.0f) { return; }
+	}
+
+	reactFrames = 0.0f;
+	goalHeight = height;
+	targetOnStreet = IsOverStreet(*targetPos);
+}
+
+bool Enemy::IsOverStreet(const Vector3& pos)const
+{
+	if (nav.grid == nullptr || !CurrentCollisionManager::Exists()) { return true; }
+
+	const Vector2I cell = nav.grid->WorldToCell(pos);
+	if (!nav.grid->InBounds(cell)) { return true; }
+
+	// 真下の床の高さが、グリッドの床と同じなら地上
+	RaycastHit hit;
+	if (!CurrentCollisionManager::Get().RaycastObstacle(pos + Vector3(0.0f, 50.0f, 0.0f), Vector3(0.0f, -1.0f, 0.0f), 50000.0f, hit, this)) { return true; }
+
+	return std::abs(hit.point.y - nav.grid->GetFloorY(cell)) < STREET_HEIGHT;
+}
+
+void Enemy::Hop(const Vector3& tilt)
+{
+	grasshopper->Place(tilt);
+	grasshopperFrames = GRASSHOPPER_FRAMES;
+
+	Launch(grasshopper->GetLaunchVelocity());
 }
 
 Vector3 Enemy::ComputeSeparation(void)const
