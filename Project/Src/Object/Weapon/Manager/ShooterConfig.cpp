@@ -6,6 +6,10 @@ namespace
 	constexpr float ASTEROID_RANGE = 5000.0f;
 	constexpr float HOUND_RANGE = 6000.0f;
 
+	// プレイヤーの弾1個のダメージ(1回に27個撃つ)
+	constexpr float ASTEROID_DAMAGE = 1.5f;
+	constexpr float HOUND_DAMAGE = 1.2f;
+
 	// 何かに引っかかって飛べなくなった弾も、このフレーム数で消す
 	// (弾が残っている間は次の弾を出せないので、必ず消えるようにする)
 	constexpr float PLAYER_LIFE_FRAMES = 300.0f;
@@ -60,6 +64,7 @@ ShooterConfig ShooterConfig::MakeAsteroid(void)
 	ShooterConfig config;
 	config.speedSpread = 0.4f;
 	config.range = ASTEROID_RANGE;
+	config.damage = ASTEROID_DAMAGE;
 	config.lifeFrames = PLAYER_LIFE_FRAMES;
 
 	return config;
@@ -89,6 +94,7 @@ ShooterConfig ShooterConfig::MakeHound(
 	config.surround = true;
 	config.speed = 45.0f;
 	config.range = HOUND_RANGE;
+	config.damage = HOUND_DAMAGE;
 	config.lifeFrames = PLAYER_LIFE_FRAMES;
 
 	return config;

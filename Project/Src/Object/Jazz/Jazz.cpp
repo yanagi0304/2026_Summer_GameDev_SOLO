@@ -153,7 +153,7 @@ void Jazz::Load(void)
 		COLLIDER_TAG::Enemy,
 		CAPSULE_RADIUS,
 		Vector3(0.0f, 30.0f, 80.0f),
-		10.0f
+		15.0f
 	);
 
 #pragma endregion

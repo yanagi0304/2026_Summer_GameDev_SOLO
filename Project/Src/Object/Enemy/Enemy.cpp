@@ -27,6 +27,7 @@
 
 #include "../Weapon/Kogetsu/Kogetsu.h"
 #include "../Weapon/Grasshopper/Grasshopper.h"
+#include "../Weapon/Senku/Senku.h"
 #include "../../Manager/Collision/CurrentCollisionManager.h"
 #include "../Common/Effect/PolyDecompose/PolyDecompose.h"
 #include "../Common/Effect/BailOut/BailOut.h"
@@ -66,7 +67,14 @@ namespace
 	// 目標の高さがこれより変わったら、気づくまでに時間がかかる(フレーム。最小と、ばらつきの幅)
 	constexpr float REACT_HEIGHT = 100.0f;
 	constexpr int REACT_FRAMES_MIN = 25;
-	constexpr int REACT_FRAMES_RANGE = 20;}
+	constexpr int REACT_FRAMES_RANGE = 20;
+
+	// 旋空1回で受けるダメージ(弧月と弾のダメージは、攻撃する側が持つ。トリオンは100)
+	constexpr float SENKU_DAMAGE = 30.0f;
+
+	// 攻撃を受けて赤く光る時間(フレーム)
+	constexpr float HIT_FLASH_FRAMES = 6.0f;
+}
 
 Enemy::Enemy(const NavContext& nav, const Vector3* targetPos, const Vector3& spawnPos, const std::vector<Enemy*>* peers, int baseModel, const Combat& combat) :
 	CharacterBase(PARAMETER_PATH),
@@ -296,6 +304,15 @@ void Enemy::SubUpdate(void)
 	// 状態の更新(BaseUpdate)より先に、目標が見えているかを更新しておく
 	UpdatePerception();
 	UpdateAirChase();
+
+	// 攻撃を受けた時の光を戻す
+	if (hitFlashFrames > 0.0f)
+	{
+		hitFlashFrames -= TimeScale::Get();
+		const bool flash = hitFlashFrames > 0.0f;
+		MV1SetDifColorScale(trans.model, flash ? GetColorF(1.0f, 0.25f, 0.2f, 1.0f)
+			: (combat.type == TYPE::Shooter ? GetColorF(0.45f, 0.65f, 1.0f, 1.0f) : GetColorF(1.0f, 1.0f, 1.0f, 1.0f)));
+	}
 
 	// 踏み終わったグラスホッパーを消す
 	if (grasshopperFrames > 0.0f)
@@ -653,16 +670,68 @@ void Enemy::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const Co
 	// 敵自身の攻撃判定が当たった分は、受けた側(プレイヤー)が Jazz::OnCollision で処理する
 	if (ownTag == COLLIDER_TAG::EnemyAttack) { return; }
 
-	if (other.GetTag() != COLLIDER_TAG::Asteroid && other.GetTag() != COLLIDER_TAG::PlayerAttack 
-		&& other.GetTag() != COLLIDER_TAG::Senku) { return; }
-
-	// 倒れたあとも当たり判定は毎フレーム呼ばれるので、演出は最初の1回だけにする
-	// (繰り返すとヒットストップが積み重なって、止まったまま戻らなくなる)
+	// 倒れたあとも当たり判定は毎フレーム呼ばれるので、何もしない
 	if (defeated) { return; }
 
+	float damage = 0.0f;
+
+	switch (other.GetTag())
+	{
+	// 弧月(1振りで当たるのは1回だけ)
+	case COLLIDER_TAG::PlayerAttack:
+	{
+		CharacterBase* attacker = dynamic_cast<CharacterBase*>(other.GetActor());
+		if (attacker == nullptr || !attacker->ConsumeAttackHit(damage)) { return; }
+
+		ReceiveAttack(damage, attacker->GetTrans().pos);
+		break;
+	}
+
+	// 旋空(1振りで当たるのは1回だけ)
+	case COLLIDER_TAG::Senku:
+	{
+		const Senku* senku = dynamic_cast<const Senku*>(other.GetActor());
+		if (senku == nullptr || !senku->IsFlying() || senku->GetCutId() == lastSenkuId) { return; }
+
+		lastSenkuId = senku->GetCutId();
+		ReceiveAttack(SENKU_DAMAGE, (targetPos != nullptr) ? *targetPos : senku->GetTrans().pos);
+		break;
+	}
+
+	// 弾(一度にたくさん当たるので、吹き飛ばない)
+	case COLLIDER_TAG::Asteroid:
+	{
+		Asteroid* bullet = dynamic_cast<Asteroid*>(other.GetActor());
+		Vector3 dir;
+		if (bullet == nullptr || !bullet->ConsumeHit(damage, dir)) { return; }
+
+		DecreaseTrion(damage);
+		break;
+	}
+
+	default: return;
+	}
+
+	// 倒れた時の演出は、OnDeathで出す
+	if (defeated) { return; }
+
+	hitFlashFrames = HIT_FLASH_FRAMES;
+
+	if (other.GetTag() == COLLIDER_TAG::Asteroid) { CurrentCamera::Get().Shake(6.0f, 4); }
+	else
+	{
+		TimeScale::GetIns().HitStop(4);
+		CurrentCamera::Get().Shake(25.0f, 10);
+	}
+}
+
+void Enemy::OnDeath(void)
+{
 	TimeScale::GetIns().HitStop(8);
 	CurrentCamera::Get().Shake(80.0f, 10);
-	Kill();
+
+	MV1SetDifColorScale(trans.model, GetColorF(1.0f, 1.0f, 1.0f, 1.0f));
+	Defeat();
 }
 
 void Enemy::Draw(void)

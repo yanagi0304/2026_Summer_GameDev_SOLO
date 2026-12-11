@@ -240,9 +240,28 @@ void GameScene::DrawObjective(void)const
 	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 }
 
+void GameScene::DrawEnemyTrion(void)const
+{
+	// 1対1の時だけ出す(開始時の目的の表示とは重ねない)
+	if (!enemyManager || enemyManager->GetEnemies().size() != 1 || objectiveFrame < OBJECTIVE_END) { return; }
+
+	const Enemy* enemy = enemyManager->GetEnemies().front();
+	const float rate = (std::max)(0.0f, (std::min)(1.0f, enemy->GetTrionRate()));
+
+	constexpr int WIDTH = 460;
+	constexpr int HEIGHT = 14;
+	constexpr int Y = 106;
+	const int x = App::SCREEN_SIZE_X_HALF - WIDTH / 2;
+
+	DrawBox(x - 3, Y - 3, x + WIDTH + 3, Y + HEIGHT + 3, 0x000000, TRUE);
+	DrawBox(x, Y, x + static_cast<int>(WIDTH * rate), Y + HEIGHT, 0xff4040, TRUE);
+	DrawBox(x - 3, Y - 3, x + WIDTH + 3, Y + HEIGHT + 3, 0xffffff, FALSE);
+}
+
 void GameScene::SubUiDraw(void)
 {
 	DrawObjective();
+	DrawEnemyTrion();
 
 	if (navShow)
 	{

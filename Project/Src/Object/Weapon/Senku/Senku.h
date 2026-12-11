@@ -29,6 +29,12 @@ public:
     // screenAngle: 画面上の刃の角度（ラジアン。0=水平、π/2=垂直。上が正）
     void Fire(const Quaternion& camRot, float screenAngle);
 
+    // 飛んでいる最中か
+    bool IsFlying(void) const { return state == STATE::Flying; }
+
+    // 一振りごとの番号(同じ一振りで何度も当たらないようにするのに使う)
+    int GetCutId(void) const { return cutId; }
+
     // 当たり判定
 	void OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const CollisionResult& result) override;
 

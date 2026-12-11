@@ -104,7 +104,7 @@ public:
 	bool IsBodyGone(void)const;
 
 	// トリオンが0になったら、倒れた状態にする(ゲームオーバーにはならない)
-	void OnDeath(void) override { Defeat(); }
+	void OnDeath(void) override;
 
 	// 射撃型が持っている弾をすべて out に足す(射撃型でなければ何もしない)
 	void CollectBullets(std::vector<Asteroid*>& out)const;
@@ -295,6 +295,12 @@ private:
 	bool targetOnStreet = true;
 	// 射撃武器(射撃型のみ。プレイヤーと同じ ShooterManager。この敵の子アクターで、弾もこの敵が持つ)
 	ShooterManager* shooter;
+
+	// 攻撃を受けて赤く光っている残りフレーム
+	float hitFlashFrames = 0.0f;
+
+	// 最後に当たった旋空の番号(同じ一振りで何度も当たらないように)
+	int lastSenkuId = -1;
 
 	// 次に攻撃できるまでの残りフレーム
 	float attackCooldown;
