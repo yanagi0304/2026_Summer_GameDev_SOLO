@@ -32,10 +32,11 @@ namespace
 		{ 2, 60.0f },
 		{ 4, 45.0f },
 		{ 6, 30.0f },
+		{ 8, 30.0f },
 	};
 
 	// 各ウェーブの敵のうち、射撃型の数(WAVESと同じ順番。残りは近接型)
-	const std::vector<int> SHOOTERS_PER_WAVE = { 1, 1, 2 };
+	const std::vector<int> SHOOTERS_PER_WAVE = { 1, 1, 2, 3 };
 
 	// 出現位置の、目標からの距離の範囲
 	constexpr float SPAWN_MIN_DIST = 2000.0f;
