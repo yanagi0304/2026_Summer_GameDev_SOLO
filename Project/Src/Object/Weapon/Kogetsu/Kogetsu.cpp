@@ -1,5 +1,7 @@
 #include "Kogetsu.h"
 
+#include "../../Common/DataLoad/BattleParameter.h"
+
 #include "../../../pch.h"
 
 #include "../../../Utility/Utility.h"
@@ -38,7 +40,7 @@ Kogetsu::Kogetsu(const Transform& ownerTrans, int baseModel, const DecreaseTrion
 void Kogetsu::Load(void)
 {
 	// ブレード生成のトリオン消費量(パラメーターは Init の後に解放されるので、ここで読んでおく)
-	trionCost = GetTrionCostParameter("TrionCost", DEFAULT_TRION_COST);
+	trionCost = BattleParameter::Get("KogetsuCost");
 
 	// 複製元があれば複製する(ファイルからの読み込みは重い)
 	if (baseModel >= 0) { ModelDuplicate(baseModel); }

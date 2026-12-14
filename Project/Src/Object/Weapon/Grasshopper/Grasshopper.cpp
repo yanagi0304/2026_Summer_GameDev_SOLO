@@ -1,5 +1,7 @@
 ﻿#include "Grasshopper.h"
 
+#include "../../Common/DataLoad/BattleParameter.h"
+
 #include "../../../Utility/Utility.h"
 
 #include "../../../Manager/Input/InputManager.h"
@@ -65,6 +67,20 @@ Vector3 Grasshopper::GetLaunchVelocity(void) const
 	return Vector3(VNorm(VTransformSR(VGet(0.0f, 1.0f, 0.0f), rotationMat))) * LAUNCH_SPEED;
 }
 
+void Grasshopper::PlaceToward(const Vector3& dir, float tiltDeg)
+{
+	// 位置と見た目は普通に出してから、傾きだけ指定の向きにする
+	Place(Vector3());
+
+	const Vector3 flat(dir.x, 0.0f, dir.z);
+	if (flat.LengthSq() < 1.0e-6f) { return; }
+
+	// 真上を、指定の方向へ倒す
+	const Quaternion tilt = Quaternion::FromAxisAngle(Vector3(0.0f, 1.0f, 0.0f).Cross(flat.Normalized()), Deg2Rad(tiltDeg));
+	rotationMat = tilt.ToMatrix();
+	trans.SetRotation(tilt);
+}
+
 void Grasshopper::Hide(void)
 {
 	SetIsDraw(false);
@@ -84,7 +100,7 @@ void Grasshopper::Place(const Vector3& tilt)
 {
 	SetIsDraw(true);
 	SetJudgeFlg(true);
-	UseTrion(1.0f);
+	UseTrion(BattleParameter::Get("GrasshopperCost"));
 	// 動的オブジェクトとしての処理を有効にする
 	SetColliderMobility(COLLIDER_MOBILITY::Movable);
 	MV1SetOpacityRate(trans.model, 0.4f);

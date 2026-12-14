@@ -10,6 +10,8 @@
 
 #include "Trion.h"
 
+#include "../DataLoad/BattleParameter.h"
+
 #include "../Collider/SphereCollider.h"
 #include "../Collider/CapsuleCollider.h"
 
@@ -40,6 +42,9 @@ CharacterBase::CharacterBase() :
 	anime(nullptr),
 	trion(new Trion())
 {
+	// トリオンの最大は、攻撃力・トリオン消費の表で決める
+	trion->SetMax(BattleParameter::Get("TrionMax"));
+	trion->SetTrionCurrent(trion->GetTrionMax());
 }
 
 CharacterBase::CharacterBase(const std::string& parameterPath):
@@ -60,6 +65,9 @@ CharacterBase::CharacterBase(const std::string& parameterPath):
 	anime(nullptr),
 	trion(new Trion())
 {
+	// トリオンの最大は、攻撃力・トリオン消費の表で決める
+	trion->SetMax(BattleParameter::Get("TrionMax"));
+	trion->SetTrionCurrent(trion->GetTrionMax());
 }
 
 void CharacterBase::BaseUpdate(void)

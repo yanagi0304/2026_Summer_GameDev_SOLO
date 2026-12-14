@@ -99,6 +99,7 @@
     <ClCompile Include="Src\Object\Enemy\Enemy.cpp" />
     <ClCompile Include="Src\Object\Enemy\State\EnemyIdleState.cpp" />
     <ClCompile Include="Src\Object\Enemy\State\EnemyAirState.cpp" />
+    <ClCompile Include="Src\Object\Enemy\State\EnemyLungeState.cpp" />
     <ClCompile Include="Src\Object\Enemy\State\EnemyChaseState.cpp" />
     <ClCompile Include="Src\Object\Enemy\State\EnemyShootState.cpp" />
     <ClCompile Include="Src\Object\Enemy\State\EnemyAttackState.cpp" />
@@ -159,6 +160,7 @@
     <ClInclude Include="Src\Object\Common\Collider\LineCollider.h" />
     <ClInclude Include="Src\Object\Common\Collider\SphereCollider.h" />
     <ClInclude Include="Src\Object\Common\Collider\XZCircleCollider.h" />
+    <ClInclude Include="Src\Object\Common\DataLoad\BattleParameter.h" />
     <ClInclude Include="Src\Object\Common\DataLoad\ParameterLoad.h" />
     <ClInclude Include="Src\Object\Common\DebugObject\BoxDebugObject.h" />
     <ClInclude Include="Src\Object\Common\Transform\Transform.h" />
@@ -256,6 +258,7 @@
     <ClInclude Include="Src\Object\Enemy\Enemy.h" />
     <ClInclude Include="Src\Object\Enemy\State\EnemyIdleState.h" />
     <ClInclude Include="Src\Object\Enemy\State\EnemyAirState.h" />
+    <ClInclude Include="Src\Object\Enemy\State\EnemyLungeState.h" />
     <ClInclude Include="Src\Object\Enemy\State\EnemyChaseState.h" />
     <ClInclude Include="Src\Object\Enemy\State\EnemyShootState.h" />
     <ClInclude Include="Src\Object\Enemy\State\EnemyAttackState.h" />

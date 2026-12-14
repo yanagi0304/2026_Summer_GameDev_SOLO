@@ -34,6 +34,7 @@
 #include "../Weapon/Shield/Shield.h"
 #include "../Weapon/Grasshopper/Grasshopper.h"
 #include "../Weapon/Senku/Senku.h"
+#include "../Common/DataLoad/BattleParameter.h"
 #include "../Weapon/Shield/AutoShield.h"
 
 #include "../Common/Effect/PolyDecompose/PolyDecompose.h"
@@ -153,7 +154,7 @@ void Jazz::Load(void)
 		COLLIDER_TAG::Enemy,
 		CAPSULE_RADIUS,
 		Vector3(0.0f, 30.0f, 80.0f),
-		15.0f
+		BattleParameter::Get("KogetsuDamage")
 	);
 
 #pragma endregion
@@ -371,6 +372,27 @@ void Jazz::Load(void)
 #pragma endregion
 }
 
+bool Jazz::IsVulnerable(void) const
+{
+	const STATE s = static_cast<STATE>(GetState());
+	if (s == STATE::Kogetsu || s == STATE::Senku) { return true; }
+
+	// アステロイド・ハウンドを手元に出している間は、足が止まりやすい
+	for (const WeaponSlot* slot : { &mainSlot, &subSlot })
+	{
+		const auto it = slot->set.find(slot->currentID);
+		if (it == slot->set.end()) { continue; }
+
+		const ShooterManager* shooter = dynamic_cast<const ShooterManager*>(it->second);
+		if (shooter == nullptr) { continue; }
+
+		const SHOOTER_STATE step = shooter->GetShooterState();
+		if (step == SHOOTER_STATE::Cube || step == SHOOTER_STATE::Split) { return true; }
+	}
+
+	return false;
+}
+
 void Jazz::RecoverTrionIfLow(float ratio)
 {
 	if (trion->IsDead() || trion->GetRatio() >= ratio) { return; }
@@ -448,13 +470,11 @@ void Jazz::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const Col
 	// 敵の旋空(1振りで当たるのは1回だけ)
 	if (other.GetTag() == COLLIDER_TAG::EnemySenku)
 	{
-		constexpr float ENEMY_SENKU_DAMAGE = 25.0f;
-
 		const Senku* senku = dynamic_cast<const Senku*>(other.GetActor());
 		if (senku != nullptr && senku->IsFlying() && senku->GetCutId() != lastEnemySenkuId)
 		{
 			lastEnemySenkuId = senku->GetCutId();
-			ReceiveAttack(ENEMY_SENKU_DAMAGE, trans.pos - senku->GetMoveDir() * 100.0f);
+			ReceiveAttack(BattleParameter::Get("SenkuDamage"), trans.pos - senku->GetMoveDir() * 100.0f);
 			TimeScale::GetIns().HitStop(4);
 			CurrentCamera::Get().Shake(30.0f, 10);
 		}

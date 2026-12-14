@@ -125,8 +125,6 @@ private:
 	// 撃つ1回ごとのトリオン消費量(Load でパラメーターから読む)
 	float fireTrionCost = 0.0f;
 
-	// パラメーターに消費量が無いときの値
-	static constexpr float DEFAULT_FIRE_TRION_COST = 1.5f;
 
 
 	// アステロイド群の中心位置を取得する

@@ -91,8 +91,6 @@ private:
     // ブレード生成のトリオン消費量(Load でパラメーターから読む)
     float trionCost = 0.0f;
 
-    // パラメーターに TrionCost が無いときの、ブレード生成のトリオン消費量
-    static constexpr float DEFAULT_TRION_COST = 10.0f;
 
     // 複製元のモデル(-1ならファイルから読み込む)
     int baseModel;

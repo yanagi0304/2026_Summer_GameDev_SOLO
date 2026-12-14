@@ -53,7 +53,8 @@ namespace
 	constexpr float LOCK_AIM_HEIGHT = 120.0f;
 
 	// 目的の文章
-	const char* const OBJECTIVE_TEXT = "敵を倒せ！";
+	const char* const OBJECTIVE_TEXT = "敵をすべて倒せ！";
+	const char* const BOSS_TEXT = "ボスを倒せ！";
 
 	// 開始時に目的を大きく出すフレーム(出始め / 消え終わり)と、出る時・消える時にかけるフレーム
 	constexpr int OBJECTIVE_START = 30;
@@ -93,6 +94,9 @@ void GameScene::SubPostLoad(void)
 		navGrid, navManager, &operatorObject->GetTrans().pos,
 		[this](ActorBase* actor) { AddActor(actor); },
 		[this](ActorBase* actor) { RemoveActor(actor); });
+
+	// 敵がプレイヤーの隙を狙えるようにする
+	enemyManager->SetTargetVulnerable([jazz]() { return jazz->IsVulnerable(); });
 
 	// ハウンドのロックオン対象を渡す(倒れた敵と、生成演出中の敵は除く)
 	jazz->SetLockCandidateSource([this](std::vector<LockCandidate>& out) {
@@ -134,7 +138,7 @@ void GameScene::SubPostLoad(void)
 	if (!talks["Name"].empty()) { messageWindow->SetName(talks["Name"].front()); }
 	if (!talks["Face"].empty()) { messageWindow->SetFace(talks["Face"].front()); }
 
-	// 会話が始まるまで、プレイヤーは動けない
+	// 生成演出が終わるまで、プレイヤーは動けない
 	Input::GetIns().SetPlayerLocked(true);
 
 	// GameScene::SubPostLoad
@@ -163,9 +167,9 @@ void GameScene::SubPostUpdate(void)
 	NavDebugUpdate();
 
 	// 敵が出した探索依頼を処理し(1フレームの件数に上限あり)、敵の出現・撤去を進める
-	// (戦う前の会話の間は、敵を出さない)
+	// (会話の間は、敵を出さない)
 	navManager.Update();
-	if (enemyManager && phase != PHASE::Wait && phase != PHASE::Opening) { enemyManager->Update(); }
+	if (enemyManager && phase != PHASE::Wait && phase != PHASE::BossTalk) { enemyManager->Update(); }
 
 	// 判定が終わった後で、切断依頼を実行する
 	for (const CutRequest& request : CutRequestQueue::Drain()) {
@@ -196,22 +200,39 @@ void GameScene::UpdatePhase(void)
 	switch (phase)
 	{
 	case PHASE::Wait:
-		// 生成演出が終わったら、戦う前の会話
-		if (const Jazz* jazz = dynamic_cast<const Jazz*>(operatorObject); jazz == nullptr || !jazz->IsSpawning()) { StartTalk("Opening", PHASE::Opening); }
-		break;
-
-	case PHASE::Opening:
-		// 話し終わったら戦い始める
-		if (messageWindow->IsOpen()) { break; }
-		Input::GetIns().SetPlayerLocked(false);
-		phase = PHASE::Battle;
+		// 生成演出が終わったら、戦い始める
+		if (const Jazz* jazz = dynamic_cast<const Jazz*>(operatorObject); jazz == nullptr || !jazz->IsSpawning())
+		{
+			Input::GetIns().SetPlayerLocked(false);
+			phase = PHASE::Battle;
+		}
 		break;
 
 	case PHASE::Battle:
-	{
 		if (objectiveFrame <= OBJECTIVE_END + OBJECTIVE_FADE) { objectiveFrame++; }
 
-		// 全ウェーブの敵を倒したら(最後の敵のベイルアウト演出が終わってから)、勝った後の会話
+		// ウェーブの敵を全部倒したら(最後の敵のベイルアウト演出が終わってから)、ボスと戦う前の会話
+		if (enemyManager && enemyManager->IsWaitingBoss() && !enemyManager->IsBailOutPlaying()) { StartTalk("Opening", PHASE::BossTalk); }
+		break;
+
+	case PHASE::BossTalk:
+		// 話し終わったら、ボスを出す
+		if (messageWindow->IsOpen()) { break; }
+		Input::GetIns().SetPlayerLocked(false);
+		enemyManager->ReleaseBoss();
+		phase = PHASE::Boss;
+
+		// ボス戦は、プレイヤーのトリオンを満タンにして始める
+		if (Jazz* jazz = dynamic_cast<Jazz*>(operatorObject)) { jazz->RecoverTrionIfLow(1.0f); }
+
+		// ボス戦の曲に変える
+		Snd::GetIns().Stop("BGM_GAME");
+		Snd::GetIns().Play("BOSS_BGM");
+		break;
+
+	case PHASE::Boss:
+	{
+		// ボスを倒したら(ベイルアウト演出が終わってから)、勝った後の会話
 		// (右Shiftは確認用の強制クリア)
 		const bool allEnemiesDefeated = enemyManager && enemyManager->GetWave().IsFinished() && !enemyManager->IsBailOutPlaying();
 		if (CheckHitKey(KEY_INPUT_RSHIFT) == 1 || allEnemiesDefeated) { StartTalk("Victory", PHASE::Victory); }
@@ -303,10 +324,10 @@ void GameScene::DrawObjective(void)const
 		SetDrawBlendMode(DX_BLENDMODE_ALPHA, static_cast<int>(255 * rate));
 		DrawCenterString(OBJECTIVE_BAND_Y + 25, OBJECTIVE_TEXT, 0xffffff, Font::GetIns().GetFont(FontKinds::Marumiya80));
 
-		// 1ウェーブだけなら、ウェーブ数は出さない
+		// 最後のボスは数えない
 		if (wave.GetWaveTotal() > 1) {
 			char text[64];
-			snprintf(text, sizeof(text), "全%dウェーブ", wave.GetWaveTotal());
+			snprintf(text, sizeof(text), "全%dウェーブ", wave.GetWaveTotal() - 1);
 			DrawCenterString(OBJECTIVE_BAND_Y + 120, text, 0x60b8ff, Font::GetIns().GetFont(FontKinds::Marumiya40));
 		}
 
@@ -314,8 +335,10 @@ void GameScene::DrawObjective(void)const
 		return;
 	}
 
-	// 全員倒したら、もう出さない
-	if (wave.IsFinished()) { return; }
+	// 全員倒したら・ボスの前の会話の間は、出さない
+	if (wave.IsFinished() || enemyManager->IsWaitingBoss()) { return; }
+
+	const bool boss = enemyManager->IsBossWave();
 
 	// その後: 画面の上に小さく出し続ける
 	const float rate = (std::min)(1.0f, static_cast<float>(objectiveFrame - OBJECTIVE_END) / OBJECTIVE_FADE);
@@ -325,25 +348,27 @@ void GameScene::DrawObjective(void)const
 	DrawBox(App::SCREEN_SIZE_X_HALF - WIDTH_HALF, 15, App::SCREEN_SIZE_X_HALF + WIDTH_HALF, 95, 0x000000, TRUE);
 
 	SetDrawBlendMode(DX_BLENDMODE_ALPHA, static_cast<int>(255 * rate));
-	DrawCenterString(20, OBJECTIVE_TEXT, 0xffffff, Font::GetIns().GetFont(FontKinds::Marumiya40));
+	DrawCenterString(20, boss ? BOSS_TEXT : OBJECTIVE_TEXT, 0xffffff, Font::GetIns().GetFont(FontKinds::Marumiya40));
 
-	char text[64];
-	if (wave.GetPhase() == WaveController::Phase::Resting) { snprintf(text, sizeof(text), "まもなく敵が来る"); }
-	else if (wave.GetWaveTotal() <= 1) { snprintf(text, sizeof(text), "残り %d体", enemyManager->GetAliveCount() + wave.GetRemainingToSpawn()); }
-	else {
-		// 残りの数は、これから出てくる敵も含める
-		snprintf(text, sizeof(text), "ウェーブ %d / %d　残り %d体",
-			wave.GetWaveNumber(), wave.GetWaveTotal(), enemyManager->GetAliveCount() + wave.GetRemainingToSpawn());
+	// ボス戦では、残りの数の代わりにボスのトリオンを出す(DrawEnemyTrion)
+	if (!boss) {
+		char text[64];
+		if (wave.GetPhase() == WaveController::Phase::Resting) { snprintf(text, sizeof(text), "まもなく次の敵が来る"); }
+		else {
+			// 残りの数は、これから出てくる敵も含める
+			snprintf(text, sizeof(text), "ウェーブ %d / %d　残り %d体",
+				wave.GetWaveNumber(), wave.GetWaveTotal() - 1, enemyManager->GetAliveCount() + wave.GetRemainingToSpawn());
+		}
+		DrawCenterString(67, text, 0x60b8ff, Font::GetIns().GetFont(FontKinds::Default20));
 	}
-	DrawCenterString(67, text, 0x60b8ff, Font::GetIns().GetFont(FontKinds::Default20));
 
 	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 }
 
 void GameScene::DrawEnemyTrion(void)const
 {
-	// 1対1の時だけ出す(開始時の目的の表示とは重ねない)
-	if (!enemyManager || enemyManager->GetEnemies().size() != 1 || objectiveFrame < OBJECTIVE_END) { return; }
+	// ボス戦の時だけ出す
+	if (!enemyManager || !enemyManager->IsBossWave() || enemyManager->GetEnemies().size() != 1) { return; }
 
 	const Enemy* enemy = enemyManager->GetEnemies().front();
 	const float rate = (std::max)(0.0f, (std::min)(1.0f, enemy->GetTrionRate()));

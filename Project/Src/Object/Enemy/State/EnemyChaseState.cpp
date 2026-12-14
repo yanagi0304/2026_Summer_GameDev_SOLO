@@ -89,6 +89,20 @@ void EnemyChaseState::Update(void)
 
 	// 目標に十分近ければそれ以上近づかず、周りの敵と重ならないように広がるだけにする
 	// (止まっている間は待機のアニメーションにして、目標の方を向く)
+	// 近すぎれば、目標を向いたまま下がる
+	if (DistanceXZ(pos, goal) < params.keepDistance)
+	{
+		Vector3 away = pos - goal;
+		away.y = 0.0f;
+		if (away.LengthSq() > 1.0e-6f)
+		{
+			SetWalking(true);
+			motion.ApplyInput(away.Normalized());
+			motion.FaceDirection(goal - pos);
+			return;
+		}
+	}
+
 	if (DistanceXZ(pos, goal) < (walking ? params.stopDistance : params.restartDistance))
 	{
 		SetWalking(false);

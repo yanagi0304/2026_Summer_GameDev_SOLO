@@ -51,6 +51,9 @@ public:
 	// 残りのトリオンの割合がratioを下回っていたら、最大まで回復する(チュートリアル用)
 	void RecoverTrionIfLow(float ratio);
 
+	// 隙があるか(斬っている・旋空を構えている・弾を手元に出している)
+	bool IsVulnerable(void) const;
+
 	// ベイルアウトし終わった時に呼ぶ関数(設定しなければ、すぐにゲームオーバー画面へ移る)
 	void SetOnBailOutEnd(const std::function<void(void)>& func) { onBailOutEnd = func; }
 

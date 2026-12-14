@@ -13,7 +13,7 @@
 #include "State/ShooterCubeState.h"
 #include "State/ShooterSplitState.h"
 
-#include "../../Common/DataLoad/ParameterLoad.h"
+#include "../../Common/DataLoad/BattleParameter.h"
 #include "State/ShooterFireState.h"
 
 #include "../../Common/Effect/SmokeBurst/SmokeBurst.h"
@@ -46,13 +46,9 @@ ShooterManager::ShooterManager(
 
 void ShooterManager::Load(void)
 {
-	// 撃つ1回ごとのトリオン消費量
-	{
-		const ParameterLoad parameter(config_.parameterPath);
-		fireTrionCost = parameter.IsParameterExist("Init", config_.trionCostKey)
-			? parameter.GetParameter("Init", config_.trionCostKey)
-			: DEFAULT_FIRE_TRION_COST;
-	}
+	// 撃つ1回ごとのトリオン消費量(攻撃力・トリオン消費の表から読む)
+	fireTrionCost = BattleParameter::Get(config_.trionCostKey);
+
 	if (useSource_)
 	{
 		// 借りた弾を群れにまとめる(弾の生成・当たり判定の登録・煙は、貸した側で済んでいる)

@@ -67,6 +67,9 @@ public:
 		std::vector<Asteroid*> houndBullets;
 		std::function<void(void)> releaseHound;
 
+		// 目標に隙があるか(1対1用の敵が、飛び込むのに使う。空なら飛び込まない)
+		std::function<bool(void)> isTargetVulnerable;
+
 	};
 
 	/// <param name="nav">経路探索の共有情報</param>
@@ -154,6 +157,9 @@ private:
 
 		// ハウンド(1対1用の敵だけが使う)
 		Hound,
+
+		// グラスホッパーで飛び込む(1対1用の敵だけが使う)
+		Lunge,
 
 		// 旋空(1対1用の敵だけが使う)
 		SenkuSlash,
@@ -243,8 +249,20 @@ private:
 	// 立ち止まって撃てるか(地面にいて、跳びながら撃っている最中でもない)
 	bool CanStandAndShoot(void)const;
 
+	// 武器を使った分のトリオンを払う(自分の武器で倒れないよう、少なくなったら払わない)
+	void PayTrion(float cost);
+
 	// 跳びながら撃つ処理
 	void UpdateAirShoot(void);
+
+	// 飛び込む状態を作る
+	void SetupLunge(GroundMotionController& motion);
+
+	// 飛び込んでよいか(目標に隙がある時だけ)
+	bool CanStartLunge(void)const;
+
+	// グラスホッパーで、目標の手前に着くように飛び込む
+	void LaunchLunge(void);
 
 	// 旋空の状態を作る
 	void SetupSenku(GroundMotionController& motion);
@@ -358,6 +376,9 @@ private:
 	ShooterManager* hound = nullptr;
 	bool nextIsHound = false;
 
+	// 次に飛び込めるまでの残りフレーム
+	float lungeCooldown = 0.0f;
+
 	// 旋空(1対1用の敵だけ) / 次に撃てるまでの残りフレーム / 構えている最中か
 	Senku* senku = nullptr;
 	float senkuCooldown = 0.0f;
@@ -426,10 +447,9 @@ private:
 	const float ATTACK_HEIGHT_TOLERANCE = GetParameter("Init", "AttackHeightTolerance");
 	const float ATTACK_COOLDOWN_FRAMES = GetParameter("Init", "AttackCooldownFrames");
 
-	// 攻撃判定(前方に出す球)の大きさ / キャラから見た中心 / 当てた時のトリオンダメージ
+	// 攻撃判定(前方に出す球)の大きさ / キャラから見た中心(ダメージは攻撃力・トリオン消費の表)
 	const float ATTACK_RADIUS = GetParameter("Init", "AttackRadius");
 	const Vector3 ATTACK_OFFSET = GetParameterToVector3("Init", "AttackOffset");
-	const float ATTACK_DAMAGE = GetParameter("Init", "AttackDamage");
 
 	// 射撃を始める距離 / 射撃を続ける距離 / 1個→分割・分割→発射・硬直・発射→次の1個までの時間(フレーム)
 	const float SHOOT_RANGE = GetParameter("Init", "ShootRange");
@@ -439,9 +459,8 @@ private:
 	const float SHOOT_RECOVERY_FRAMES = GetParameter("Init", "ShootRecoveryFrames");
 	const float SHOOT_INTERVAL_FRAMES = GetParameter("Init", "ShootIntervalFrames");
 
-	// 弾の速さ・1個あたりのダメージ(27個に分割して撃つ)
+	// 弾の速さ(ダメージは攻撃力・トリオン消費の表)
 	const float BULLET_SPEED = GetParameter("Init", "BulletSpeed");
-	const float BULLET_DAMAGE = GetParameter("Init", "BulletDamage");
 
 	// モデルサイズ
 	const float SCALE = GetParameter("Init", "Scale");

@@ -2,7 +2,7 @@
 # 書き方: ID,セリフ (同じIDを続けて書くと、上から順に話す。1行が1つのセリフ)
 # 改行したい所には <br> と書く。#で始まる行は読まない,
 # 文字コードはShift-JIS(Excelで普通のCSVとして保存すればよい),
-# Name:話す人の名前 Face:顔の画像 Opening:戦う前 Victory:勝った後 Defeat:負けた後,
+# Name:話す人の名前 Face:顔の画像 Opening:3ウェーブを倒した後、ボスと戦う前 Victory:ボスに勝った後 Defeat:負けた後,
 Name,ラセノニウム
 Face,Data/Image/Tutorial/Instructor.png
 Opening,ようやく戦いに慣れてきたようだな。

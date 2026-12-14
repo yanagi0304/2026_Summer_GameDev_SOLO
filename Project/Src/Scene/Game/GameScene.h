@@ -58,8 +58,9 @@ private:
 	enum class PHASE
 	{
 		Wait,		// プレイヤーの生成演出を待つ
-		Opening,	// 戦う前の会話
-		Battle,		// 戦い
+		Battle,		// ウェーブの敵との戦い
+		BossTalk,	// ボスと戦う前の会話
+		Boss,		// ボスとの戦い
 		Victory,	// 勝った後の会話
 		Defeat,		// 負けた後の会話
 	};

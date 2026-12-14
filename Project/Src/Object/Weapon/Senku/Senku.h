@@ -68,7 +68,7 @@ private:
     const Vector3 Offset = Vector3(0.0f, 0.0f, 100.0f);
 
     // 飛ぶ速さ（要調整）
-    static constexpr float SPEED = 90.0f;
+    static constexpr float SPEED = 120.0f;
     // 飛んでいられる時間（フレーム、要調整）
     static constexpr float LIFE_FRAMES = 15.0f;
     // 切断面を作るための刃の半分の長さ（面の向きが決まればよいので、短くてよい）

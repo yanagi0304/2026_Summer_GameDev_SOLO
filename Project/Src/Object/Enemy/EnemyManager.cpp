@@ -12,6 +12,7 @@
 #include "Navigation/NavManager.h"
 
 #include "../Common/DataLoad/ParameterLoad.h"
+#include "../Common/DataLoad/BattleParameter.h"
 #include "../Common/Effect/SmokeBurst/SmokeBurst.h"
 #include "../Common/Effect/BailOut/BailOut.h"
 #include "../Weapon/Asteroid/Asteroid.h"
@@ -26,14 +27,17 @@ namespace
 	constexpr float START_DELAY_FRAMES = 120.0f;
 	constexpr float REST_FRAMES = 180.0f;
 
-	// ウェーブの内容(敵の数, 1体ずつ出す間隔[フレーム])
+	// ウェーブの内容(敵の数, 1体ずつ出す間隔[フレーム])。最後のウェーブはボス1体
 	const std::vector<WaveController::Wave> WAVES =
 	{
+		{ 2, 60.0f },
+		{ 4, 45.0f },
+		{ 6, 30.0f },
 		{ 1, 60.0f },
 	};
 
 	// 各ウェーブの敵のうち、射撃型の数(WAVESと同じ順番。残りは近接型)
-	const std::vector<int> SHOOTERS_PER_WAVE = { 0 };
+	const std::vector<int> SHOOTERS_PER_WAVE = { 1, 1, 2, 0 };
 
 	// 出現位置の、目標からの距離の範囲
 	constexpr float SPAWN_MIN_DIST = 2000.0f;
@@ -54,7 +58,7 @@ namespace
 	constexpr float FALL_LIMIT = 1000.0f;
 
 	// 読み込み時に作っておく、弾と煙の組の数(同時に出る射撃型の数 + 敵が倒れた後も飛んでいる弾の分)
-	constexpr int PREWARM_BULLET_SETS = 1;
+	constexpr int PREWARM_BULLET_SETS = 3;
 
 	// 1組に入れる煙の数
 	constexpr int SMOKE_PER_SET = 6;
@@ -84,7 +88,7 @@ EnemyManager::EnemyManager(const NavGrid& grid, NavManager& nav, const Vector3* 
 	const ParameterLoad enemyParameter(Enemy::PARAMETER_PATH);
 	bulletConfig = ShooterConfig::MakeEnemyAsteroid(
 		enemyParameter.GetParameter("Init", "BulletSpeed"),
-		enemyParameter.GetParameter("Init", "BulletDamage"));
+		BattleParameter::Get("AsteroidDamage"));
 
 	// 弾と煙は、出現のたびに作ると重いので、ここでまとめて作っておく
 	for (int i = 0; i < PREWARM_BULLET_SETS; ++i) { bulletSets.push_back(CreateBulletSet(bulletConfig)); }
@@ -165,7 +169,8 @@ void EnemyManager::Update(void)
 	}
 
 	// ウェーブを進めて、出現させる数を受け取る(出現待ちも「生きている」数に含める)
-	pendingSpawn += wave.Update(static_cast<int>(enemies.size()) + pendingSpawn, TimeScale::Get());
+	// ボスの手前では、シーンが会話を終えるまで止めておく
+	if (!IsWaitingBoss()) { pendingSpawn += wave.Update(static_cast<int>(enemies.size()) + pendingSpawn, TimeScale::Get()); }
 
 	// ウェーブが変わったら、そのウェーブの射撃型の数を決める
 	if (wave.GetWaveNumber() != shooterWave)
@@ -254,6 +259,13 @@ std::shared_ptr<EnemyManager::BulletSet> EnemyManager::AcquireBulletSet(std::vec
 	sets.back()->inUse = true;
 	return sets.back();
 }
+bool EnemyManager::IsWaitingBoss(void)const
+{
+	// 最後の1つ手前のウェーブを終えて、休憩に入った所で止める
+	return !bossReleased && wave.GetWaveTotal() >= 2
+		&& wave.GetPhase() == WaveController::Phase::Resting && wave.GetWaveNumber() == wave.GetWaveTotal() - 1;
+}
+
 bool EnemyManager::IsBailOutPlaying(void)const
 {
 	return std::any_of(bailOuts.begin(), bailOuts.end(), [](const BailOut* bailOut) { return bailOut->IsPlaying(); });
@@ -331,8 +343,11 @@ void EnemyManager::Spawn(const Vector3& pos)
 
 	Enemy::Combat combat;
 	combat.swordModel = swordModel;
-	combat.type = Enemy::TYPE::Duel;
-	if (shootersLeft > 0)
+	combat.isTargetVulnerable = isTargetVulnerable;
+
+	// ボスは全部のトリガーを使う。それ以外は近接型か射撃型
+	if (IsBossWave()) { combat.type = Enemy::TYPE::Duel; }
+	else if (shootersLeft > 0)
 	{
 		combat.type = Enemy::TYPE::Shooter;
 		--shootersLeft;

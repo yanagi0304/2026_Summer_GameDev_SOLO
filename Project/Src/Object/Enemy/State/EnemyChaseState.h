@@ -36,6 +36,9 @@ public:
 		// 止まった後、目標がこれより離れたらまた歩き出す(境目で歩く・止まるを繰り返さないように)
 		float restartDistance = 200.0f;
 
+		// 目標がこれより近ければ、離れる(0なら離れない)
+		float keepDistance = 0.0f;
+
 		// 周りの敵から離れる力の強さ(進行方向を1とした時の比率)
 		float separationWeight = 1.0f;
 	};

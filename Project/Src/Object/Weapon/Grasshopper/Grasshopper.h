@@ -32,6 +32,9 @@ public:
     // tilt: 傾ける方向(ワールド。x, z だけ使う。長さ1で一番傾き、0なら真上へ飛ぶ)
     void Place(const Vector3& tilt);
 
+    // 持ち主の足元に、指定した方向へ傾けて出す(tiltDeg: 真上からの角度。大きいほど低く速く飛ぶ)
+    void PlaceToward(const Vector3& dir, float tiltDeg);
+
     // 消す
     void Hide(void);
 

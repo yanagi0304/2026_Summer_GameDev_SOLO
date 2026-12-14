@@ -1,5 +1,6 @@
 #include "AutoShield.h"
 #include "Shield.h"
+#include "../../Common/DataLoad/BattleParameter.h"
 
 #include <algorithm>
 #include <cmath>
@@ -148,7 +149,7 @@ void AutoShield::SubUpdate(void)
 		Slot& slot = slots[index];
 
 		// 新しく出す板のときだけ、トリオンを使う
-		if (!slot.shield->IsAlive() && decreaseTrion) { decreaseTrion(TRION_COST); }
+		if (!slot.shield->IsAlive()) { UseTrion(BattleParameter::Get("ShieldCost")); }
 
 		slot.dir = cluster.center;
 		slot.halfAngle = cluster.halfAngle;

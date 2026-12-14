@@ -1,19 +1,17 @@
 ﻿#include "ShooterConfig.h"
 
+#include "../../Common/DataLoad/BattleParameter.h"
+
 namespace
 {
 	// プレイヤーの弾が消えるまでに飛ぶ距離(1 = 1cm)
 	constexpr float ASTEROID_RANGE = 5000.0f;
 	constexpr float HOUND_RANGE = 6000.0f;
 
-	// プレイヤーの弾1個のダメージ(1回に27個撃つ)
-	constexpr float ASTEROID_DAMAGE = 1.5f;
-	constexpr float HOUND_DAMAGE = 1.2f;
 
-	// 敵のハウンドの、速さ・弾1個のダメージ・追尾し続けるフレーム数
+	// 敵のハウンドの、速さ・追尾し続けるフレーム数
 	// (ずっと追尾するとほぼ避けられないので、途中からまっすぐ飛ばす)
 	constexpr float ENEMY_HOUND_SPEED = 35.0f;
-	constexpr float ENEMY_HOUND_DAMAGE = 0.4f;
 	constexpr float ENEMY_HOUND_HOMING_FRAMES = 90.0f;
 
 	// 何かに引っかかって飛べなくなった弾も、このフレーム数で消す
@@ -28,7 +26,7 @@ ShooterConfig::ShooterConfig(void) :
 	getTargetPos(nullptr),
 	bulletTag(COLLIDER_TAG::Asteroid),
 	hitTags{ COLLIDER_TAG::Stage, COLLIDER_TAG::Shield, COLLIDER_TAG::Mannequin, COLLIDER_TAG::Fragment, COLLIDER_TAG::Enemy },
-	trionCostKey("TrionCost"),
+	trionCostKey("AsteroidCost"),
 	damage(0.0f),
 	speed(0.0f),
 	speedSpread(0.0f),
@@ -68,7 +66,8 @@ ShooterConfig ShooterConfig::MakeEnemyAsteroid(float speed, float damage)
 ShooterConfig ShooterConfig::MakeEnemyHound(const std::function<std::optional<Vector3>(void)>& getTargetPos)
 {
 	// 当たる相手などは、敵のアステロイドと同じ
-	ShooterConfig config = MakeEnemyAsteroid(ENEMY_HOUND_SPEED, ENEMY_HOUND_DAMAGE);
+	ShooterConfig config = MakeEnemyAsteroid(ENEMY_HOUND_SPEED, BattleParameter::Get("HoundDamage"));
+	config.trionCostKey = "HoundCost";
 
 	// 目標は1人なので、番号は使わない
 	config.getLockOnId = []() { return std::optional<int>(0); };
@@ -86,7 +85,7 @@ ShooterConfig ShooterConfig::MakeAsteroid(void)
 	ShooterConfig config;
 	config.speedSpread = 0.4f;
 	config.range = ASTEROID_RANGE;
-	config.damage = ASTEROID_DAMAGE;
+	config.damage = BattleParameter::Get("AsteroidDamage");
 	config.lifeFrames = PLAYER_LIFE_FRAMES;
 
 	return config;
@@ -102,7 +101,7 @@ ShooterConfig ShooterConfig::MakeHound(
 	config.parameterPath = "Data/Parameter/Weapon/Asteroid/";
 
 	// トリオン消費はアステロイドと分ける(専用のフォルダができるまでは、同じ Init の別の行)
-	config.trionCostKey = "HoundTrionCost";
+	config.trionCostKey = "HoundCost";
 
 	// サブ武器用のボタンがまだ無いので、いまはメインと同じボタンにしておく
 	config.advanceKey = KEY_TYPE::PlayerSub;
@@ -116,7 +115,7 @@ ShooterConfig ShooterConfig::MakeHound(
 	config.surround = true;
 	config.speed = 45.0f;
 	config.range = HOUND_RANGE;
-	config.damage = HOUND_DAMAGE;
+	config.damage = BattleParameter::Get("HoundDamage");
 	config.lifeFrames = PLAYER_LIFE_FRAMES;
 
 	return config;

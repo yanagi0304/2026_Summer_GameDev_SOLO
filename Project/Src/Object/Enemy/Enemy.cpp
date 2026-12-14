@@ -12,6 +12,8 @@
 #include "../../Manager/TimeScale/TimeScale.h"
 
 #include "../Common/Collider/CapsuleCollider.h"
+#include "../Common/CharacterBase/Trion.h"
+#include "../Common/DataLoad/BattleParameter.h"
 #include "../Common/PhysicsBody/PhysicsBody.h"
 #include "../Common/MotionController/GroundMotionController.h"
 #include "../Common/AnimationController/AnimationController.h"
@@ -21,6 +23,7 @@
 #include "State/EnemyIdleState.h"
 #include "State/EnemyChaseState.h"
 #include "State/EnemyAirState.h"
+#include "State/EnemyLungeState.h"
 #include "State/EnemyAttackState.h"
 #include "State/EnemyShootState.h"
 
@@ -86,11 +89,31 @@ namespace
 	// 1対1用の敵が、出現してから撃つまで / 撃ってから次に撃つまで(フレーム。最小と、ばらつきの幅)
 	// (撃つ時に前の弾は消えるので、弾の寿命(180フレーム)より短くしない)
 	constexpr float DUEL_SHOOT_START = 90.0f;
-	constexpr int DUEL_SHOOT_COOLDOWN_MIN = 180;
-	constexpr int DUEL_SHOOT_COOLDOWN_RANGE = 120;
+	constexpr int DUEL_SHOOT_COOLDOWN_MIN = 120;
+	constexpr int DUEL_SHOOT_COOLDOWN_RANGE = 90;
 
 	// 敵の旋空が飛ぶ時間(フレーム。1フレームに90進むので、約2700届く)
 	constexpr float SENKU_LIFE_FRAMES = 30.0f;
+
+	// 1対1用の敵が保つ間合い(弧月は一撃が重いので、引き気味に戦って弾を撃つ)
+	// これより近ければ下がり、STOPまで来たら止まり、RESTARTより離れたら追いかける
+	constexpr float DUEL_KEEP = 700.0f;
+	constexpr float DUEL_STOP = 1100.0f;
+	constexpr float DUEL_RESTART = 1400.0f;
+
+	// 屋上などで追う時に止まる距離
+	constexpr float DUEL_AIR_STOP = 900.0f;
+
+	// 隙を見て飛び込む距離 / 高さの差の上限 / 次に飛び込むまで(フレーム)
+	constexpr float LUNGE_MIN = 400.0f;
+	constexpr float LUNGE_MAX = 1400.0f;
+	constexpr float LUNGE_HEIGHT = 300.0f;
+	constexpr float LUNGE_COOLDOWN = 240.0f;
+
+	// 飛び込む時の、グラスホッパーの速さ・重力(角度の計算に使う) / 目標の手前に着く距離
+	constexpr float LUNGE_SPEED = 40.0f;
+	constexpr float LUNGE_GRAVITY = 0.9f;
+	constexpr float LUNGE_SHORT = 150.0f;
 
 	// 旋空を撃つ距離(届く距離より短くする) / 次に撃つまで(フレーム。最小と、ばらつきの幅)
 	constexpr float SENKU_MIN = 300.0f;
@@ -116,12 +139,8 @@ namespace
 	// トリオンの割合がこれより少なければ、シールドを使わない(シールドで力尽きないように)
 	constexpr float SHIELD_TRION_MIN = 0.1f;
 
-	// 板を出すトリオンの、プレイヤー(1枚1)に対する割合
-	// (自動で防ぐ敵が固くなりすぎないように、プレイヤーより多く使わせる)
-	constexpr float SHIELD_COST_RATE = 2.0f;
-
-	// 旋空1回で受けるダメージ(弧月と弾のダメージは、攻撃する側が持つ。トリオンは100)
-	constexpr float SENKU_DAMAGE = 30.0f;
+	// トリオンの割合がこれより少なければ、武器を使ってもトリオンを払わない(自分の武器で倒れないように)
+	constexpr float COST_TRION_MIN = 0.1f;
 
 	// 攻撃を受けて赤く光る時間(フレーム)
 	constexpr float HIT_FLASH_FRAMES = 6.0f;
@@ -222,7 +241,7 @@ void Enemy::Load(void)
 	// 攻撃判定(キャラの前方に出す球)。弧月のコライダーはメッシュカット専用なので、判定には使わない
 	if (combat.type != TYPE::Shooter)
 	{
-		CreateAttackCollider(COLLIDER_TAG::EnemyAttack, COLLIDER_TAG::Player, ATTACK_RADIUS, ATTACK_OFFSET, ATTACK_DAMAGE);
+		CreateAttackCollider(COLLIDER_TAG::EnemyAttack, COLLIDER_TAG::Player, ATTACK_RADIUS, ATTACK_OFFSET, BattleParameter::Get("KogetsuDamage"));
 	}
 
 #pragma endregion
@@ -241,6 +260,12 @@ void Enemy::Load(void)
 	// 追跡状態
 	EnemyChaseState::Params chaseParams;
 	chaseParams.moveSpeed = CHASE_SPEED;
+	if (combat.type == TYPE::Duel)
+	{
+		chaseParams.keepDistance = DUEL_KEEP;
+		chaseParams.stopDistance = DUEL_STOP;
+		chaseParams.restartDistance = DUEL_RESTART;
+	}
 	chaseState = new EnemyChaseState(
 		chaseParams,
 		*motion,
@@ -255,7 +280,7 @@ void Enemy::Load(void)
 	AddState(STATE::Chase, chaseState);
 
 	// グラスホッパー(入力では動かさず、跳ぶ時にこちらで出す)
-	grasshopper = new Grasshopper(trans, nullptr);
+	grasshopper = new Grasshopper(trans, nullptr, [this](float cost) { PayTrion(cost); });
 	grasshopper->SetUserControl(false);
 	AddChildActor(grasshopper);
 	grasshopper->SetIsActive(true);
@@ -282,7 +307,9 @@ void Enemy::Load(void)
 	air.playAnimeRun = [this]() { AnimePlay(CHARACTER_ANIME::RUN); };
 	air.playAnimeIdle = [this]() { AnimePlay(CHARACTER_ANIME::IDLE); };
 	air.playAnimeAir = [this]() { AnimePlay(CHARACTER_ANIME::JUMPING); };
-	AddState(STATE::Air, new EnemyAirState(EnemyAirState::Params(), *motion, air));
+	EnemyAirState::Params airParams;
+	if (combat.type == TYPE::Duel) { airParams.stopDistance = DUEL_AIR_STOP; }
+	AddState(STATE::Air, new EnemyAirState(airParams, *motion, air));
 
 	// 攻撃の準備(射撃型は弾を撃ち、近接型は弧月で斬る。どちらもSTATE::Attackを使う)
 	if (combat.type == TYPE::Shooter)
@@ -293,7 +320,7 @@ void Enemy::Load(void)
 	{
 		// 弧月を持たせる(右手のボーンに追従する)。
 		// 弧月に付いているコライダーはメッシュカット専用なので、攻撃の判定には使わない(On/Offも呼ばない)
-		kogetsu = new Kogetsu(trans, combat.swordModel);
+		kogetsu = new Kogetsu(trans, combat.swordModel, [this](float cost) { PayTrion(cost); });
 		AddChildActor(kogetsu);
 		// 生成演出が終わるまでは出さない(演出なしならすぐ出す)
 		kogetsu->SetIsActive(spawnParams.frames <= 0.0f);
@@ -319,9 +346,10 @@ void Enemy::Load(void)
 			SetupShootAttack(*motion);
 			SetupHound(*motion);
 			SetupSenku(*motion);
+			SetupLunge(*motion);
 
 			// 弾を防ぐシールド(板を出すたびに、自分のトリオンを使う)
-			autoShield = new AutoShield(trans, [this](float value) { if (GetTrionRatio() > SHIELD_TRION_MIN) { DecreaseTrion(value * SHIELD_COST_RATE); } }, true);
+			autoShield = new AutoShield(trans, [this](float cost) { PayTrion(cost); }, true);
 			AddChildActor(autoShield);
 		}
 	}
@@ -345,6 +373,10 @@ void Enemy::Load(void)
 		RegisterStateTransition(STATE::Air, STATE::Hound);
 		RegisterStateTransition(STATE::Chase, STATE::SenkuSlash);
 		RegisterStateTransition(STATE::Air, STATE::SenkuSlash);
+		// 隙があれば飛び込み、近づいたら斬る
+		RegisterStateTransition(STATE::Chase, STATE::Lunge);
+		RegisterStateTransition(STATE::Air, STATE::Lunge);
+		RegisterStateTransition(STATE::Lunge, STATE::Attack);
 	}
 
 #pragma endregion
@@ -352,6 +384,13 @@ void Enemy::Load(void)
 
 void Enemy::SubInit(void)
 {
+	// 雑魚敵は、ボスより早く倒れる
+	if (combat.type != TYPE::Duel)
+	{
+		trion->SetMax(BattleParameter::Get("MinionTrion"));
+		trion->SetTrionCurrent(trion->GetTrionMax());
+	}
+
 	trans.pos = spawnPos;
 	trans.scale = Vector3(SCALE);
 
@@ -381,6 +420,7 @@ void Enemy::SubUpdate(void)
 	UpdateAirChase();
 
 	if (senkuCooldown > 0.0f) { senkuCooldown -= TimeScale::Get(); }
+	if (lungeCooldown > 0.0f) { lungeCooldown -= TimeScale::Get(); }
 	if (GetState() != static_cast<int>(STATE::SenkuSlash)) { senkuCharging = false; }
 
 	UpdateTint();
@@ -523,8 +563,9 @@ void Enemy::SetupShootAttack(GroundMotionController& motion)
 	// 弾はこの敵が持つので、プレイヤーの弾とは混ざらない
 	shooter = new ShooterManager(
 		trans,
-		ShooterConfig::MakeEnemyAsteroid(BULLET_SPEED, BULLET_DAMAGE),
-		[this]() { if (shooter != nullptr && airWeapon == nullptr) { AnimePlay(shooter->GetIdleAnimeID()); } });
+		ShooterConfig::MakeEnemyAsteroid(BULLET_SPEED, BattleParameter::Get("AsteroidDamage")),
+		[this]() { if (shooter != nullptr && airWeapon == nullptr) { AnimePlay(shooter->GetIdleAnimeID()); } },
+		[this](float cost) { PayTrion(cost); });
 	// 弾は敵ごとに作ると出現が重くなるので、あらかじめ作った弾を借りる(渡されていなければ自分で作る)
 	if (!combat.bullets.empty())
 	{
@@ -581,7 +622,8 @@ void Enemy::SetupHound(GroundMotionController& motion)
 	hound = new ShooterManager(
 		trans,
 		ShooterConfig::MakeEnemyHound([]() -> std::optional<Vector3> { return std::nullopt; }),
-		[this]() { if (hound != nullptr && airWeapon == nullptr) { AnimePlay(hound->GetIdleAnimeID()); } });
+		[this]() { if (hound != nullptr && airWeapon == nullptr) { AnimePlay(hound->GetIdleAnimeID()); } },
+		[this](float cost) { PayTrion(cost); });
 
 	ShooterManager::BulletSource source;
 	source.bullets = combat.houndBullets;
@@ -613,9 +655,55 @@ void Enemy::SetupHound(GroundMotionController& motion)
 	AddState(STATE::Hound, new EnemyShootState(params, motion, shoot));
 }
 
+void Enemy::SetupLunge(GroundMotionController& motion)
+{
+	EnemyLungeState::Callbacks lunge;
+	lunge.canStart = [this]() { return CanStartLunge(); };
+	lunge.launch = [this]() { LaunchLunge(); };
+	lunge.getTargetDirection = [this]() { return targetPos != nullptr ? (*targetPos - trans.pos) : Vector3(0.0f, 0.0f, 0.0f); };
+	lunge.onFinished = [this]() { ChangeState(ShouldChase() ? STATE::Chase : STATE::Idle); };
+	lunge.playAnimeAir = [this]() { AnimePlay(CHARACTER_ANIME::JUMPING); };
+	AddState(STATE::Lunge, new EnemyLungeState(motion, lunge));
+}
+
+bool Enemy::CanStartLunge(void)const
+{
+	if (!combat.isTargetVulnerable || lungeCooldown > 0.0f || attackCooldown > 0.0f || IsSpawning() || defeated) { return false; }
+	if (targetPos == nullptr || !canSeeTarget || !CanStandAndShoot()) { return false; }
+	if (std::abs(targetPos->y - trans.pos.y) > LUNGE_HEIGHT) { return false; }
+
+	const float dx = targetPos->x - trans.pos.x;
+	const float dz = targetPos->z - trans.pos.z;
+	const float distanceSq = dx * dx + dz * dz;
+	if (distanceSq < LUNGE_MIN * LUNGE_MIN || distanceSq > LUNGE_MAX * LUNGE_MAX) { return false; }
+
+	// 斬っている・構えている・弾を出している隙を狙う
+	return combat.isTargetVulnerable();
+}
+
+void Enemy::LaunchLunge(void)
+{
+	lungeCooldown = LUNGE_COOLDOWN;
+	if (targetPos == nullptr) { return; }
+
+	Vector3 flat(targetPos->x - trans.pos.x, 0.0f, targetPos->z - trans.pos.z);
+	const float distance = flat.Length();
+	if (distance < 1.0f) { return; }
+
+	// 目標の手前に着く角度で、低く速く跳ぶ(放物線の飛ぶ距離 = 速さ^2 * sin(2θ) / 重力)
+	const float reach = (std::max)(0.0f, distance - LUNGE_SHORT);
+	const float sin2 = (std::min)(1.0f, reach * LUNGE_GRAVITY / (LUNGE_SPEED * LUNGE_SPEED));
+	const float elevation = 0.5f * std::asin(sin2);
+	const float tiltDeg = 90.0f - elevation * 180.0f / DX_PI_F;
+
+	grasshopper->PlaceToward(flat / distance, tiltDeg);
+	grasshopperFrames = GRASSHOPPER_FRAMES;
+	Launch(grasshopper->GetLaunchVelocity());
+}
+
 void Enemy::SetupSenku(GroundMotionController& motion)
 {
-	senku = new Senku(trans, [](float) {}, COLLIDER_TAG::EnemySenku);
+	senku = new Senku(trans, [this](float cost) { PayTrion(cost); }, COLLIDER_TAG::EnemySenku);
 	AddChildActor(senku);
 
 	// 手元に付いて回らせておく(当たり判定は、飛ばすまで出ない)
@@ -749,7 +837,7 @@ void Enemy::UpdateShield(void)
 
 	// 斬っている間や撃っている間は、両手がふさがっているので防げない
 	const bool busy = IsSpawning() || IsShooting() || airWeapon != nullptr || GetState() == static_cast<int>(STATE::Attack)
-		|| GetState() == static_cast<int>(STATE::SenkuSlash);
+		|| GetState() == static_cast<int>(STATE::SenkuSlash) || GetState() == static_cast<int>(STATE::Lunge);
 	const bool use = !busy && shieldCooldown <= 0.0f && GetTrionRatio() > SHIELD_TRION_MIN;
 	if (use == shieldOn) { return; }
 
@@ -762,6 +850,11 @@ void Enemy::UpdateShield(void)
 		shielding = false;
 		shieldCooldown = SHIELD_COOLDOWN;
 	}
+}
+
+void Enemy::PayTrion(float cost)
+{
+	if (GetTrionRatio() > COST_TRION_MIN) { DecreaseTrion(cost); }
 }
 
 void Enemy::UpdateAirShoot(void)
@@ -1048,7 +1141,7 @@ void Enemy::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const Co
 		if (senku == nullptr || !senku->IsFlying() || senku->GetCutId() == lastSenkuId) { return; }
 
 		lastSenkuId = senku->GetCutId();
-		ReceiveAttack(SENKU_DAMAGE, (targetPos != nullptr) ? *targetPos : senku->GetTrans().pos);
+		ReceiveAttack(BattleParameter::Get("SenkuDamage"), (targetPos != nullptr) ? *targetPos : senku->GetTrans().pos);
 		break;
 	}
 

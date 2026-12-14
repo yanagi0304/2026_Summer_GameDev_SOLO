@@ -36,6 +36,18 @@ public:
 
 	~EnemyManager(void);
 
+	// 目標に隙があるかを返す関数を設定する(出現する敵に渡す)
+	void SetTargetVulnerable(const std::function<bool(void)>& func) { isTargetVulnerable = func; }
+
+	// 最後のボスの手前で、ウェーブを止めて待っているか(ボスの前の会話をはさむため)
+	bool IsWaitingBoss(void)const;
+
+	// 止めていたウェーブを進めて、ボスを出す
+	void ReleaseBoss(void) { bossReleased = true; }
+
+	// 今が、ボスのウェーブか
+	bool IsBossWave(void)const { return wave.GetWaveNumber() == wave.GetWaveTotal(); }
+
 	// 毎フレーム、シーンの更新の最後(Actor更新の後)に呼ぶ
 	void Update(void);
 
@@ -131,6 +143,12 @@ private:
 
 	// 敵のハウンドの設定
 	ShooterConfig houndConfig;
+
+	// 目標に隙があるかを返す関数
+	std::function<bool(void)> isTargetVulnerable;
+
+	// ボスのウェーブを始めてよいか
+	bool bossReleased = false;
 
 	// 出現させたいのに、位置が見つからず出せていない数
 	int pendingSpawn;

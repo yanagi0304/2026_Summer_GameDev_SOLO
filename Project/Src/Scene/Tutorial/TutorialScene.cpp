@@ -33,6 +33,7 @@
 
 #include "../../Object/Common/Collider/ColliderBase.h"
 #include "../../Object/Common/DataLoad/ParameterLoad.h"
+#include "../../Object/Common/DataLoad/BattleParameter.h"
 #include "../../Object/Common/MeshSlicer/CutMeshBuilder.h"
 
 #include "../../Manager/Collision/CollisionManager.h"
@@ -97,11 +98,10 @@ namespace
 	constexpr float MANNEQUIN_DISTANCE = 900.0f;
 	constexpr float MANNEQUIN_DISTANCE_MIN = 250.0f;
 
-	// マネキンが撃つ弾の数(使い回す)・間隔(フレーム)・速さ・ダメージ
+	// マネキンが撃つ弾の数(使い回す)・間隔(フレーム)・速さ(ダメージは攻撃力・トリオン消費の表)
 	constexpr int BULLET_NUM = 8;
 	constexpr int SHOT_INTERVAL = 90;
 	constexpr float BULLET_SPEED = 30.0f;
-	constexpr float BULLET_DAMAGE = 0.5f;
 
 	// 弾が狙う、プレイヤーの足元からの高さ / マネキンの中心から弾を出す距離
 	constexpr float BULLET_AIM_HEIGHT = 128.0f;
@@ -228,7 +228,7 @@ void TutorialScene::SubPostLoad(void)
 	for (int i = 0; i < BULLET_NUM; i++) {
 		Asteroid* bullet = new TutorialBullet(
 			player->GetTrans(),
-			ShooterConfig::MakeEnemyAsteroid(BULLET_SPEED, BULLET_DAMAGE),
+			ShooterConfig::MakeEnemyAsteroid(BULLET_SPEED, BattleParameter::Get("AsteroidDamage")),
 			[this]() { AddProgress("Shield"); });
 		AddActor(bullet);
 		bullet->Disappear();
