@@ -419,7 +419,8 @@ void Jazz::Update(void)
 
 	if (before < GAME_OVER_FRAME && bailFrame >= GAME_OVER_FRAME)
 	{
-		SceneManager::GetIns().ChangeSceneFade(SCENE_ID::GameOver);
+		if (onBailOutEnd) { onBailOutEnd(); }
+		else { SceneManager::GetIns().ChangeSceneFade(SCENE_ID::GameOver); }
 	}
 }
 

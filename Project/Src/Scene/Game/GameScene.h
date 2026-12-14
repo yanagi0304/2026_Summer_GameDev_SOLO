@@ -1,6 +1,9 @@
 #pragma once
 
+#include <map>
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "../SceneBase.h"
 
@@ -10,6 +13,9 @@
 #include "../../Object/Enemy/Navigation/AStar.h"
 #include "../../Object/Enemy/Navigation/NavManager.h"
 #include "../../Object/Enemy/EnemyManager.h"
+
+class Jazz;
+class MessageWindow;
 
 class GameScene : public SceneBase
 {
@@ -36,6 +42,9 @@ private:
 	// UI描画
 	void SubUiDraw(void)override;
 
+	// 解放(メイン処理の前)
+	void SubPreRelease(void)override;
+
 #pragma endregion
 
 	bool UseSkyBox(void)const override { return true; }
@@ -44,6 +53,37 @@ private:
 
 	// 目的の表示(開始時は中央に大きく、その後は画面の上に小さく出す)
 	void DrawObjective(void)const;
+
+	// 戦いの流れ
+	enum class PHASE
+	{
+		Wait,		// プレイヤーの生成演出を待つ
+		Opening,	// 戦う前の会話
+		Battle,		// 戦い
+		Victory,	// 勝った後の会話
+		Defeat,		// 負けた後の会話
+	};
+
+	// 会話の内容をファイルから読み込む
+	void LoadTalk(void);
+
+	// 指定したIDのセリフを順につなげて会話を始め、次の段階へ移る(話している間は、プレイヤーを動かせない)
+	void StartTalk(const char* id, PHASE next);
+
+	// 戦いの流れの更新
+	void UpdatePhase(void);
+
+	// 会話ウィンドウ(所有はシーンのactors)
+	MessageWindow* messageWindow = nullptr;
+
+	// 会話の内容(ID -> セリフの一覧)
+	std::map<std::string, std::vector<std::string>> talks;
+
+	// 今の段階
+	PHASE phase = PHASE::Wait;
+
+	// 次の画面へ移り始めたか
+	bool isLeaving = false;
 
 	// 敵の残りトリオンの表示
 	void DrawEnemyTrion(void)const;

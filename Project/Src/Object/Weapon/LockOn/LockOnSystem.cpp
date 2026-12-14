@@ -11,7 +11,7 @@
 
 void LockOnSystem::Update(bool selecting)
 {
-	// 対象の座標は毎フレーム作り直す(倒れた対象は一覧から消える)
+	// 対象の座標は毎フレーム作り直す
 	candidates_.clear();
 	if (collect_) { collect_(candidates_); }
 

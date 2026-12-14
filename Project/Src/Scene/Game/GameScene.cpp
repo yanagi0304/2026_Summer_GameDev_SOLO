@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <fstream>
 
 #include "../../Utility/Utility.h"
 
@@ -27,6 +28,7 @@
 #include "../../Object/Common/DebugObject/MeshDebugObject.h"
 
 #include "../../Object/Jazz/Jazz.h"
+#include "../../Object/MessageWindow/MessageWindow.h"
 #include "../../Object/Stage/Building/Building.h"
 #include "../../Object/Stage/Stage.h"
 #include "../../Object/Enemy/Enemy.h"
@@ -41,6 +43,9 @@
 
 namespace
 {
+	// 会話の内容(書き方は Data/Tutorial/Talk.csv と同じ)
+	constexpr const char* TALK_PATH = "Data/Game/Talk.csv";
+
 	// グリッド生成にかかった時間(ミリ秒。デバッグ表示用)
 	double g_navBuildMs = 0.0;
 
@@ -119,6 +124,19 @@ void GameScene::SubPostLoad(void)
 	//	AddActor(new SphereDebugObject(50.0f, Vector3::Zonly(debugObjSpace * (float)(debugObjNum / 2) - ((float)debugObjSpace * i))));
 	//}
 
+	// 負けた時は、すぐにゲームオーバー画面へ移らず、会話をはさむ
+	jazz->SetOnBailOutEnd([this]() { StartTalk("Defeat", PHASE::Defeat); });
+
+	// 会話(UIの一番手前に出すため、最後に追加する)
+	LoadTalk();
+	messageWindow = new MessageWindow();
+	AddActor(messageWindow);
+	if (!talks["Name"].empty()) { messageWindow->SetName(talks["Name"].front()); }
+	if (!talks["Face"].empty()) { messageWindow->SetFace(talks["Face"].front()); }
+
+	// 会話が始まるまで、プレイヤーは動けない
+	Input::GetIns().SetPlayerLocked(true);
+
 	// GameScene::SubPostLoad
 	//CutRequestQueue::Clear();
 	//auto* box = new CuttableActor(COLLIDER_TAG::Stage, false);
@@ -140,13 +158,14 @@ void GameScene::SubPostInit(void)
 
 void GameScene::SubPostUpdate(void)
 {
-	if (objectiveFrame <= OBJECTIVE_END + OBJECTIVE_FADE) { objectiveFrame++; }
+	UpdatePhase();
 
 	NavDebugUpdate();
 
 	// 敵が出した探索依頼を処理し(1フレームの件数に上限あり)、敵の出現・撤去を進める
+	// (戦う前の会話の間は、敵を出さない)
 	navManager.Update();
-	if (enemyManager) { enemyManager->Update(); }
+	if (enemyManager && phase != PHASE::Wait && phase != PHASE::Opening) { enemyManager->Update(); }
 
 	// 判定が終わった後で、切断依頼を実行する
 	for (const CutRequest& request : CutRequestQueue::Drain()) {
@@ -170,12 +189,93 @@ void GameScene::SubPostUpdate(void)
 		SceneManager::GetIns().ChangeSceneFade(SCENE_ID::Title);
 	}
 
-	// ゲームクリア: 全ウェーブの敵を倒したら(右Shiftは確認用の強制クリア)
-	// (最後の敵のベイルアウト演出が終わってから)
-	const bool allEnemiesDefeated = enemyManager && enemyManager->GetWave().IsFinished() && !enemyManager->IsBailOutPlaying();
-	if (CheckHitKey(KEY_INPUT_RSHIFT) == 1 || allEnemiesDefeated) {
-		SceneManager::GetIns().ChangeSceneFade(SCENE_ID::GameClear);
+}
+
+void GameScene::UpdatePhase(void)
+{
+	switch (phase)
+	{
+	case PHASE::Wait:
+		// 生成演出が終わったら、戦う前の会話
+		if (const Jazz* jazz = dynamic_cast<const Jazz*>(operatorObject); jazz == nullptr || !jazz->IsSpawning()) { StartTalk("Opening", PHASE::Opening); }
+		break;
+
+	case PHASE::Opening:
+		// 話し終わったら戦い始める
+		if (messageWindow->IsOpen()) { break; }
+		Input::GetIns().SetPlayerLocked(false);
+		phase = PHASE::Battle;
+		break;
+
+	case PHASE::Battle:
+	{
+		if (objectiveFrame <= OBJECTIVE_END + OBJECTIVE_FADE) { objectiveFrame++; }
+
+		// 全ウェーブの敵を倒したら(最後の敵のベイルアウト演出が終わってから)、勝った後の会話
+		// (右Shiftは確認用の強制クリア)
+		const bool allEnemiesDefeated = enemyManager && enemyManager->GetWave().IsFinished() && !enemyManager->IsBailOutPlaying();
+		if (CheckHitKey(KEY_INPUT_RSHIFT) == 1 || allEnemiesDefeated) { StartTalk("Victory", PHASE::Victory); }
+		break;
 	}
+
+	case PHASE::Victory:
+		if (!messageWindow->IsOpen() && !isLeaving)
+		{
+			isLeaving = true;
+			SceneManager::GetIns().ChangeSceneFade(SCENE_ID::GameClear);
+		}
+		break;
+
+	case PHASE::Defeat:
+		if (!messageWindow->IsOpen() && !isLeaving)
+		{
+			isLeaving = true;
+			SceneManager::GetIns().ChangeSceneFade(SCENE_ID::GameOver);
+		}
+		break;
+	}
+}
+
+void GameScene::StartTalk(const char* id, PHASE next)
+{
+	Input::GetIns().SetPlayerLocked(true);
+
+	const auto it = talks.find(id);
+	if (it != talks.end()) { messageWindow->Open(it->second); }
+
+	phase = next;
+}
+
+void GameScene::LoadTalk(void)
+{
+	talks.clear();
+
+	// 1行が「ID,セリフ」(空行と、#で始まる行は飛ばす)
+	std::ifstream file(TALK_PATH);
+	std::string line;
+	while (std::getline(file, line))
+	{
+		if (!line.empty() && line.back() == '\r') { line.pop_back(); }
+		if (line.empty() || line.front() == '#') { continue; }
+
+		const size_t comma = line.find(',');
+		if (comma == std::string::npos) { continue; }
+
+		std::string text = line.substr(comma + 1);
+
+		// Excelで保存すると付く、後ろの余分なカンマと、囲みの""を取る
+		while (!text.empty() && text.back() == ',') { text.pop_back(); }
+		if (text.size() >= 2 && text.front() == '"' && text.back() == '"') { text = text.substr(1, text.size() - 2); }
+		if (text.empty()) { continue; }
+
+		talks[line.substr(0, comma)].push_back(text);
+	}
+}
+
+void GameScene::SubPreRelease(void)
+{
+	// 操作の禁止が、次のシーンに残らないようにする
+	Input::GetIns().SetPlayerLocked(false);
 }
 
 void GameScene::SubPostDraw(void)

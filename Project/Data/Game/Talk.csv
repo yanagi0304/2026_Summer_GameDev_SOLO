@@ -1,0 +1,15 @@
+# ボス戦の会話,
+# 書き方: ID,セリフ (同じIDを続けて書くと、上から順に話す。1行が1つのセリフ)
+# 改行したい所には <br> と書く。#で始まる行は読まない,
+# 文字コードはShift-JIS(Excelで普通のCSVとして保存すればよい),
+# Name:話す人の名前 Face:顔の画像 Opening:戦う前 Victory:勝った後 Defeat:負けた後,
+Name,ラセノニウム
+Face,Data/Image/Tutorial/Instructor.png
+Opening,ようやく戦いに慣れてきたようだな。
+Opening,最後の試験だ。<br>今度は本気でお前を倒す。
+Opening,楽に勝てると思うなよ。
+Opening,手加減はなしだ。<br>かかってこい！！
+Victory,…ひぃぃぃぃ。
+Victory,まったく恐ろしいやつだよ、、
+Defeat,はい、俺の勝ち。
+Defeat,どうした？<br>俺はまだ実力の半分しか出してないぞ？

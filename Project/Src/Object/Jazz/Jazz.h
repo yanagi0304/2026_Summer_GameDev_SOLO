@@ -3,6 +3,7 @@
 #include "../Common/CharacterBase/CharacterBase.h"
 #include "../Common/Effect/PolyDecompose/PolyDecompose.h"
 
+#include <functional>
 #include <map>
 #include <memory>
 
@@ -49,6 +50,9 @@ public:
 
 	// 残りのトリオンの割合がratioを下回っていたら、最大まで回復する(チュートリアル用)
 	void RecoverTrionIfLow(float ratio);
+
+	// ベイルアウトし終わった時に呼ぶ関数(設定しなければ、すぐにゲームオーバー画面へ移る)
+	void SetOnBailOutEnd(const std::function<void(void)>& func) { onBailOutEnd = func; }
 
 
 private:
@@ -211,6 +215,9 @@ private:
 
 	// ベイルアウト演出(子アクター)
 	BailOut* bailOut = nullptr;
+
+	// ベイルアウトし終わった時に呼ぶ関数
+	std::function<void(void)> onBailOutEnd;
 
 	// 最後に当たった敵の旋空の番号(同じ一振りで何度も当たらないように)
 	int lastEnemySenkuId = -1;
