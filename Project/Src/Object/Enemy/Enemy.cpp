@@ -41,9 +41,6 @@
 
 namespace
 {
-	// 見失わずに、目標をずっと追い続けるか(1対1なので、町のどこにいても追ってくる)
-	constexpr bool ALWAYS_TRACK = true;
-
 	// 地上での追跡の速さ
 	constexpr float CHASE_SPEED = 12.0f;
 
@@ -279,37 +276,41 @@ void Enemy::Load(void)
 	);
 	AddState(STATE::Chase, chaseState);
 
-	// グラスホッパー(入力では動かさず、跳ぶ時にこちらで出す)
-	grasshopper = new Grasshopper(trans, nullptr, [this](float cost) { PayTrion(cost); });
-	grasshopper->SetUserControl(false);
-	AddChildActor(grasshopper);
-	grasshopper->SetIsActive(true);
+	// ボスだけが、グラスホッパーで跳んで屋上や空中まで追う(雑魚敵は地上だけを追う)
+	if (combat.type == TYPE::Duel)
+	{
+		// グラスホッパー(入力では動かさず、跳ぶ時にこちらで出す)
+		grasshopper = new Grasshopper(trans, nullptr, [this](float cost) { PayTrion(cost); });
+		grasshopper->SetUserControl(false);
+		AddChildActor(grasshopper);
+		grasshopper->SetIsActive(true);
 
-	// 跳びながら追跡する状態
-	EnemyAirState::Callbacks air;
-	air.getPos = [this]() { return trans.pos; };
-	air.getVelocity = [this]() { return GetPhysicsBody()->GetVelocity(); };
-	air.getGoal = [this]()
-	{
-		Vector3 goal = GetChaseGoal();
-		if (goalHeightValid) { goal.y = goalHeight; }
-		return goal;
-	};
-	air.isNeeded = [this]() { return needAirChase && ShouldChase(); };
-	air.isBlocked = [this](const Vector3& origin, const Vector3& direction, float distance)
-	{
-		RaycastHit hit;
-		return CurrentCollisionManager::Exists()
-			&& CurrentCollisionManager::Get().RaycastObstacle(origin, direction, distance, hit, this);
-	};
-	air.hop = [this](const Vector3& tilt) { Hop(tilt); };
-	air.onFinished = [this]() { ChangeState(ShouldChase() ? STATE::Chase : STATE::Idle); };
-	air.playAnimeRun = [this]() { AnimePlay(CHARACTER_ANIME::RUN); };
-	air.playAnimeIdle = [this]() { AnimePlay(CHARACTER_ANIME::IDLE); };
-	air.playAnimeAir = [this]() { AnimePlay(CHARACTER_ANIME::JUMPING); };
-	EnemyAirState::Params airParams;
-	if (combat.type == TYPE::Duel) { airParams.stopDistance = DUEL_AIR_STOP; }
-	AddState(STATE::Air, new EnemyAirState(airParams, *motion, air));
+		// 跳びながら追跡する状態
+		EnemyAirState::Callbacks air;
+		air.getPos = [this]() { return trans.pos; };
+		air.getVelocity = [this]() { return GetPhysicsBody()->GetVelocity(); };
+		air.getGoal = [this]()
+		{
+			Vector3 goal = GetChaseGoal();
+			if (goalHeightValid) { goal.y = goalHeight; }
+			return goal;
+		};
+		air.isNeeded = [this]() { return needAirChase && ShouldChase(); };
+		air.isBlocked = [this](const Vector3& origin, const Vector3& direction, float distance)
+		{
+			RaycastHit hit;
+			return CurrentCollisionManager::Exists()
+				&& CurrentCollisionManager::Get().RaycastObstacle(origin, direction, distance, hit, this);
+		};
+		air.hop = [this](const Vector3& tilt) { Hop(tilt); };
+		air.onFinished = [this]() { ChangeState(ShouldChase() ? STATE::Chase : STATE::Idle); };
+		air.playAnimeRun = [this]() { AnimePlay(CHARACTER_ANIME::RUN); };
+		air.playAnimeIdle = [this]() { AnimePlay(CHARACTER_ANIME::IDLE); };
+		air.playAnimeAir = [this]() { AnimePlay(CHARACTER_ANIME::JUMPING); };
+		EnemyAirState::Params airParams;
+		airParams.stopDistance = DUEL_AIR_STOP;
+		AddState(STATE::Air, new EnemyAirState(airParams, *motion, air));
+	}
 
 	// 攻撃の準備(射撃型は弾を撃ち、近接型は弧月で斬る。どちらもSTATE::Attackを使う)
 	if (combat.type == TYPE::Shooter)
@@ -361,12 +362,12 @@ void Enemy::Load(void)
 	// 攻撃できる状況になったら攻撃へ(攻撃が終わったら、状態の中から次の状態へ移る)
 	RegisterStateTransition(STATE::Idle, STATE::Attack);
 	RegisterStateTransition(STATE::Chase, STATE::Attack);
-	// 目標が屋上や空中にいたら、跳んで追う(地上に戻ったら、状態の中から追跡へ移る)
-	RegisterStateTransition(STATE::Chase, STATE::Air);
-	RegisterStateTransition(STATE::Air, STATE::Attack);
-	// 離れていたら弾を撃つ(撃ち終わったら、状態の中から追跡へ移る)
 	if (combat.type == TYPE::Duel)
 	{
+		// 目標が屋上や空中にいたら、跳んで追う(地上に戻ったら、状態の中から追跡へ移る)
+		RegisterStateTransition(STATE::Chase, STATE::Air);
+		RegisterStateTransition(STATE::Air, STATE::Attack);
+		// 離れていたら弾を撃つ(撃ち終わったら、状態の中から追跡へ移る)
 		RegisterStateTransition(STATE::Chase, STATE::Shoot);
 		RegisterStateTransition(STATE::Air, STATE::Shoot);
 		RegisterStateTransition(STATE::Chase, STATE::Hound);
@@ -399,6 +400,9 @@ void Enemy::SubInit(void)
 	{
 		trans.Attach();
 		spawnEffect = new PolyDecompose();
+
+		// 出現演出の間は立っているだけなので、頂点を取り込み直さない(敵が多いと重いため)
+		spawnEffect->SetFollowAnimation(false);
 		if (!spawnEffect->Init(trans.model))
 		{
 			// 準備できなければ演出なしで出す
@@ -493,7 +497,7 @@ void Enemy::UpdatePerception(void)
 
 		// 1) 距離(追跡中は少し遠くまで見える)
 		const bool chasing = IsChasing() || GetState() == static_cast<int>(STATE::Attack) || IsShooting();
-		const float range = ALWAYS_TRACK ? ALWAYS_TRACK_SIGHT : SIGHT_RANGE * (chasing ? CHASE_SIGHT_RANGE_RATE : 1.0f);
+		const float range = AlwaysTrack() ? ALWAYS_TRACK_SIGHT : SIGHT_RANGE * (chasing ? CHASE_SIGHT_RANGE_RATE : 1.0f);
 		bool inSight = toTarget.LengthSq() <= range * range;
 
 		// 2) 視野角(追跡中は全方位)
@@ -538,7 +542,7 @@ bool Enemy::ShouldChase(void)const
 	// 生成演出中は動かない
 	if (IsSpawning()) { return false; }
 
-	if (ALWAYS_TRACK) { return targetPos != nullptr; }
+	if (AlwaysTrack()) { return targetPos != nullptr; }
 
 	if (canSeeTarget) { return true; }
 
@@ -960,13 +964,14 @@ void Enemy::CollectBullets(std::vector<Asteroid*>& out)const
 
 Vector3 Enemy::GetChaseGoal(void)const
 {
-	if ((ALWAYS_TRACK || canSeeTarget) && targetPos != nullptr) { return *targetPos; }
+	if ((AlwaysTrack() || canSeeTarget) && targetPos != nullptr) { return *targetPos; }
 	return lastKnownPos;
 }
 
 void Enemy::UpdateAirChase(void)
 {
-	if (targetPos == nullptr) { needAirChase = false; return; }
+	// 跳んで追うのはボスだけ
+	if (targetPos == nullptr || combat.type != TYPE::Duel) { needAirChase = false; return; }
 
 	const float timeScale = TimeScale::Get();
 

@@ -148,6 +148,7 @@ $(ProjectDir)Lib\Enet;</AdditionalLibraryDirectories>
     </FxCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="Src\Object\StaffRoll\LetterAtlas.cpp" />
     <ClCompile Include="Src\Object\Jazz\State\PlayerSenkuState.cpp" />
     <ClCompile Include="Src\Object\Weapon\Shield\AutoShield.cpp" />
     <ClCompile Include="Src\Object\Weapon\Senku\Senku.cpp" />
@@ -276,6 +277,7 @@ $(ProjectDir)Lib\Enet;</AdditionalLibraryDirectories>
     <ClCompile Include="Src\Object\Common\CharacterBase\Trion.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Src\Object\StaffRoll\LetterAtlas.h" />
     <ClInclude Include="resource1.h" />
     <ClInclude Include="Src\Object\Jazz\State\PlayerSenkuState.h" />
     <ClInclude Include="Src\Object\Weapon\Shield\AutoShield.h" />

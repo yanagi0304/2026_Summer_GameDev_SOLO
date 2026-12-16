@@ -20,7 +20,16 @@ Grasshopper::Grasshopper(const Transform& ownerTrans, const std::function<void(b
 
 void Grasshopper::Load(void)
 {
-	trans.LoadModel("Weapon/Grasshopper");
+	// ファイルからの読み込みは重い(1回60ms以上)ので、最初の1回だけ読み、あとは複製する
+	static int sourceModel = -1;
+	if (sourceModel < 0) {
+		// 複製元は非同期読み込み中だと使えないため、ここだけ同期で読む
+		const int prevAsync = GetUseASyncLoadFlag();
+		SetUseASyncLoadFlag(FALSE);
+		sourceModel = MV1LoadModel("Data/Model/Weapon/Grasshopper.mv1");
+		SetUseASyncLoadFlag(prevAsync);
+	}
+	trans.Duplicate(sourceModel);
 
 	AddCollider(new BoxCollider(COLLIDER_TAG::Grasshopper, GetParameterToVector3("Collider", "Size")));
 

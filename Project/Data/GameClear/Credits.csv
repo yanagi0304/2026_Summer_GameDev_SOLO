@@ -1,0 +1,33 @@
+# スタッフロールの内容,
+# 書き方: 種類,文字 (上から順に流れる。#で始まる行は読まない)
+# 文字コードはShift-JIS(Excelで普通のCSVとして保存すればよい),
+# 種類 Title:大きな見出し Role:役割(青い文字) Name:名前 Space:空白 End:最後に中央で止まる文,
+# (　)の所は、自分の名前などに書き換えてください,
+Title,STAFF
+Space,
+Role,企画・プログラム
+Name,
+Space,
+Role,キャラクター・モデル
+Name,
+Space,
+Role,グラフィック
+Name,
+Space,
+Role,音楽
+Name,
+Space,
+Role,使用ライブラリ
+Name,DXライブラリ
+Name,ENet
+,
+Space,
+Role,使用フォント
+Name,x12y12pxMaruMinya
+Name,x10y12pxDonguriDuel
+Name,DelaSukoGothicOne
+Name,KKM-アナログテレビフォントv2
+Space,
+Role,スペシャルサンクス
+Name,遊んでくれたあなた
+End,Thank you for playing!

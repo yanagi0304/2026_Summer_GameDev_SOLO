@@ -69,9 +69,9 @@ private:
 
     // 飛ぶ速さ（要調整）
     static constexpr float SPEED = 120.0f;
-    // 飛んでいられる時間（フレーム、要調整）
+    // 飛んでいられる時間
     static constexpr float LIFE_FRAMES = 15.0f;
-    // 切断面を作るための刃の半分の長さ（面の向きが決まればよいので、短くてよい）
+    // 切断面を作るための刃の半分の長さ
     static constexpr float BLADE_HALF = 100.0f;
 
 

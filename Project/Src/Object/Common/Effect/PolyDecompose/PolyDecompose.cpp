@@ -168,7 +168,7 @@ void PolyDecompose::Update(void)
 		ComputeBounds();
 		restCaptured = true;
 	}
-	else if (++captureCounter >= CAPTURE_INTERVAL)
+	else if (followAnimation && ++captureCounter >= CAPTURE_INTERVAL)
 	{
 		captureCounter = 0;
 		CaptureVertices(false);

@@ -548,7 +548,10 @@ void CollisionManager::Add(ColliderBase* collider)
 
 	// 最終的なグループで格納
 	groupColliders[(int)group].colliders.emplace_back(collider);
-	groupColliders[(int)group].staticCacheDirty = true;
+
+	// 動かないコライダーを足した時だけ、動かないものの登録をやり直す
+	// (動くものは毎フレーム登録し直すので不要。やり直すとビルなどの登録で1回30ms以上かかる)
+	if (collider->GetMobility() == COLLIDER_MOBILITY::Static) { groupColliders[(int)group].staticCacheDirty = true; }
 }
 
 // コライダーを追加（複数）
@@ -745,23 +748,28 @@ void CollisionManager::MatchingChunks(ChunkMap& aChunks, ChunkMap& bChunks)
 	// 判定対象が存在しない場合は終了
 	if (aChunks.empty() || bChunks.empty()) { return; }
 
-	// 1つ目のチャンクマップを基準に、同じ座標のチャンクを探す
-	for (const auto& aChunk : aChunks) {
-
-		// 2つ目のチャンクマップに同じ座標がなければ次へ
-		auto bChunk = bChunks.find(aChunk.first);
-		if (bChunk == bChunks.end()) { continue; }
-
-		// コライダーがないチャンクは判定しない
-		const auto& aColliders = aChunk.second.colliders;
-		const auto& bColliders = bChunk->second.colliders;
-		if (aColliders.empty() || bColliders.empty()) { continue; }
-
-		// 同じ座標に登録されたコライダー同士を判定
+	// 同じ座標に登録されたコライダー同士を判定(判定の順番はいつも a, b)
+	const auto checkChunk = [this](const auto& aColliders, const auto& bColliders) {
+		if (aColliders.empty() || bColliders.empty()) { return; }
 		for (ColliderBase* a : aColliders) {
 			for (ColliderBase* b : bColliders) {
 				CheckPairOnce(a, b);
 			}
+		}
+	};
+
+	// チャンクの少ない側をたどり、多い側から同じ座標のチャンクを探す
+	// (ビルのような大きな物は何千ものチャンクに登録されるので、そちらを全部たどると重い)
+	if (aChunks.size() <= bChunks.size()) {
+		for (const auto& aChunk : aChunks) {
+			const auto bChunk = bChunks.find(aChunk.first);
+			if (bChunk != bChunks.end()) { checkChunk(aChunk.second.colliders, bChunk->second.colliders); }
+		}
+	}
+	else {
+		for (const auto& bChunk : bChunks) {
+			const auto aChunk = aChunks.find(bChunk.first);
+			if (aChunk != aChunks.end()) { checkChunk(aChunk->second.colliders, bChunk.second.colliders); }
 		}
 	}
 }

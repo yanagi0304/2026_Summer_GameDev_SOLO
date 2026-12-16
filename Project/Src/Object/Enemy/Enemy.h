@@ -216,6 +216,9 @@ private:
 	// 目標が見えているかを更新する
 	void UpdatePerception(void);
 
+	// 見失わずに、目標をずっと追い続けるか(1対1のボスだけ。町のどこにいても追ってくる)
+	bool AlwaysTrack(void)const { return combat.type == TYPE::Duel; }
+
 	// 追跡を続けるべきか(見えている、または見失ってからまだ間もない)
 	bool ShouldChase(void)const;
 

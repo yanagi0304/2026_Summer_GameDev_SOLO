@@ -52,6 +52,9 @@ public:
 	// 解放
 	void Release(void);
 
+	// アニメーションに合わせて、頂点を取り込み直すか(falseなら最初の姿勢のまま。1回で約4ms軽くなる)
+	void SetFollowAnimation(bool value) { followAnimation = value; }
+
 	// 使える状態か
 	bool IsValid(void)const { return vertexBuffer >= 0; }
 
@@ -126,6 +129,9 @@ private:
 
 	// 経過時間(秒)。破片のちらつきに使う
 	float time;
+
+	// アニメーションに合わせて、頂点を取り込み直すか
+	bool followAnimation = true;
 
 	// スキニングを間引くためのカウンタ
 	int captureCounter;
