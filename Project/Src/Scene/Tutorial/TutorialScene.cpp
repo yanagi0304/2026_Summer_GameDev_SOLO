@@ -351,6 +351,8 @@ void TutorialScene::UpdatePhase(void)
 	}
 
 	case PHASE::Finish:
+		// 切り替え中で受け付けられなかった時のため、戻れるまで頼み続ける
+		ReturnTitle();
 		break;
 	}
 }
@@ -559,6 +561,10 @@ bool TutorialScene::IsAllClear(void)const
 void TutorialScene::ReturnTitle(void)
 {
 	if (isReturning) { return; }
+
+	// フェードの途中などは、頼んでも受け付けられずに捨てられる。
+	// そのまま戻る途中の扱いにすると、もうEscが効かなくなるので、次に押された時にやり直す
+	if (SceneManager::GetIns().IsTransition()) { return; }
 
 	isReturning = true;
 	SceneManager::GetIns().ChangeSceneFade(SCENE_ID::Title);
