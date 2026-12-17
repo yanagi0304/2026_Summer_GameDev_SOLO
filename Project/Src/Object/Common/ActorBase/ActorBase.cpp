@@ -172,6 +172,15 @@ void ActorBase::Draw(void)
 	}
 }
 
+void ActorBase::DrawShadow(void)
+{
+	if (!isDraw || trans.model < 0) { return; }
+
+	// ˆÊ’uEŒü‚«‚ð”½‰f‚µ‚Ä‚©‚ç•`‚­(•`‰æ‚æ‚èæ‚ÉŒÄ‚Î‚ê‚é‚½‚ß)
+	trans.Attach();
+	MV1DrawModel(trans.model);
+}
+
 void ActorBase::Release(void)
 {
 	// ÅI”h¶ŒÅ—L

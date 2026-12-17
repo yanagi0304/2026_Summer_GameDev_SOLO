@@ -38,6 +38,9 @@ enum class VERTEX_SHADER_TYPE
     // ベイルアウトの煙
     BailOutSmoke,
 
+    // 切れるメッシュ(影を受ける)
+    CutMeshShadow,
+
     // ホログラム
     Hologram1Frame,
     Hologram4Frame,
@@ -94,6 +97,9 @@ enum class PIXEL_SHADER_TYPE
 
     // ベイルアウトの煙
     BailOutSmoke,
+
+    // 切れるメッシュ(影を受ける)
+    CutMeshShadow,
 
     // ホログラム(モデル)
     HologramModel,

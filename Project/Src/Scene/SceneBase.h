@@ -161,6 +161,9 @@ protected:
 	// スカイボックスを使用するかどうか
 	virtual bool UseSkyBox(void)const { return false; }
 
+	// 影を使うか(当たり判定を使う場面を、3Dの場面とみなす)
+	virtual bool UseShadow(void)const { return UseCollisionManager(); }
+
 private:
 
 	// 二重Load / 二重Releaseを防止する「状態」
@@ -181,6 +184,15 @@ private:
 
 	// アクター描画関数
 	void ActorsDraw(const std::vector<ActorBase*>& actors, ACTOR_DRAW_TYPE drawType);
+
+	// 影を落とす形を、シャドウマップへ描く
+	void ActorsDrawShadow(const std::vector<ActorBase*>& actors);
+
+	// カメラの周りの影を作る
+	void DrawShadowMap(void);
+
+	// シャドウマップ(影を使わない場面は-1)
+	int shadowMap = -1;
 
 	void ActorsColliderDebugDraw(const std::vector<ActorBase*>& actors);
 

@@ -647,7 +647,8 @@ void SceneManager::Init3D(void)
 
 #pragma region メインライト設定
 
-	VECTOR mainDirection = VNorm(VGet(0.0f, 0.35f, 1.0f));
+	// 太陽(上から斜めに差す。影もこの向きに落ちる)
+	VECTOR mainDirection = VNorm(VGet(0.3f, -0.85f, 0.35f));
 	ChangeLightTypeDir(mainDirection);
 	SetLightDirection(mainDirection);
 	SetLightEnable(true);

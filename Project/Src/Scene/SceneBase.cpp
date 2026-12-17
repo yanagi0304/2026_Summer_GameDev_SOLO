@@ -19,6 +19,20 @@
 
 #include "../Object/Common/SkyBox/SkyBox.h"
 
+namespace
+{
+	// シャドウマップの大きさ(ピクセル)
+	constexpr int SHADOW_MAP_SIZE = 4096;
+
+	// 影を作る範囲: カメラからこれだけ前を中心に、前後左右にこの半分の幅
+	constexpr float SHADOW_FORWARD = 2000.0f;
+	constexpr float SHADOW_HALF = 6000.0f;
+
+	// 影を作る範囲の高さ(一番高いビルまで入れる)
+	constexpr float SHADOW_BOTTOM = -1500.0f;
+	constexpr float SHADOW_TOP = 15000.0f;
+}
+
 
 SceneBase::SceneBase(void) :
 
@@ -49,6 +63,16 @@ void SceneBase::Load(void)
 
 	// 画面揺れを適用するため、一度このスクリーンへ3D描画をまとめる
 	mainScreen = MakeScreen(App::SCREEN_SIZE_X, App::SCREEN_SIZE_Y, true);
+
+	// 影(3Dの場面だけ)
+	if (UseShadow())
+	{
+		const int prevAsync = GetUseASyncLoadFlag();
+		SetUseASyncLoadFlag(FALSE);
+		shadowMap = MakeShadowMap(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
+		CuttableActor::CreateShadowResources();
+		SetUseASyncLoadFlag(prevAsync);
+	}
 	if (mainScreen < 0) { throw std::runtime_error("SceneBaseのメインスクリーン生成に失敗しました"); }
 	tempScreen[0] = MakeScreen(App::SCREEN_SIZE_X, App::SCREEN_SIZE_Y, true);
 	tempScreen[1] = MakeScreen(App::SCREEN_SIZE_X, App::SCREEN_SIZE_Y, true);
@@ -134,6 +158,10 @@ void SceneBase::Draw(void)
 {
 	if (state != STATE::Initialized || mainScreen < 0) { return; }
 
+	// 影を作る(描画先を切り替えるので、メインのスクリーンへ描く前に行う)
+	DrawShadowMap();
+	CuttableActor::SetShadowDrawEnabled(shadowMap >= 0);
+
 #pragma region 画面揺れ用スクリーンへ描画
 
 	SetDrawScreen(mainScreen);
@@ -159,6 +187,10 @@ void SceneBase::Draw(void)
 	SetDrawBlendMode(DX_BLENDMODE_ALPHA, 150);
 	ActorsDraw(actors, ACTOR_DRAW_TYPE::Alpha);
 	SubAlphaDraw();
+
+	// ここから先は影を付けない
+	if (shadowMap >= 0) { SetUseShadowMap(0, -1); }
+	CuttableActor::SetShadowDrawEnabled(false);
 
 	ActorsColliderDebugDraw(actors);
 
@@ -263,6 +295,13 @@ void SceneBase::Release(void)
 	if (mainScreen >= 0) {
 		DeleteGraph(mainScreen);
 		mainScreen = -1;
+
+		if (shadowMap >= 0)
+		{
+			DeleteShadowMap(shadowMap);
+			shadowMap = -1;
+			CuttableActor::DeleteShadowResources();
+		}
 	}
 	for (int& screen : tempScreen) {
 		if (screen == 0) { continue; }
@@ -357,10 +396,47 @@ void SceneBase::RemoveActor(ActorBase* target)
 void SceneBase::ActorsDraw(const std::vector<ActorBase*>& actors, ACTOR_DRAW_TYPE drawType)
 {
 	for (ActorBase* actor : actors) {
-		if (actor->GetDrawType() == drawType) { actor->Draw(); }
+		if (actor->GetDrawType() == drawType)
+		{
+			// モデルだけが影を受ける(ポリゴンで描く物に付けると真っ黒になる)
+			if (shadowMap >= 0) { SetUseShadowMap(0, actor->ReceivesShadow() ? shadowMap : -1); }
+			actor->Draw();
+		}
 
 		ActorsDraw(actor->GetChildActors(), drawType);
 	}
+}
+
+void SceneBase::ActorsDrawShadow(const std::vector<ActorBase*>& actors)
+{
+	for (ActorBase* actor : actors) {
+		// 画面に重ねるUIは、影を落とさない
+		if (actor->GetDrawType() != ACTOR_DRAW_TYPE::Ui) { actor->DrawShadow(); }
+
+		ActorsDrawShadow(actor->GetChildActors());
+	}
+}
+
+void SceneBase::DrawShadowMap(void)
+{
+	if (shadowMap < 0 || camera == nullptr) { return; }
+
+	// 太陽の向きは、メインのライトに合わせる
+	SetShadowMapLightDirection(shadowMap, GetLightDirection());
+
+	// カメラの少し前を中心にした範囲だけ影を作る(町全体だと細かさが足りない)
+	Vector3 forward = camera->GetRotation().Rotate(Vector3(0.0f, 0.0f, 1.0f));
+	forward.y = 0.0f;
+	forward = (forward.LengthSq() > 1.0e-6f) ? forward.Normalized() : Vector3(0.0f, 0.0f, 1.0f);
+	const Vector3 center = camera->GetPos() + forward * SHADOW_FORWARD;
+
+	SetShadowMapDrawArea(shadowMap,
+		VGet(center.x - SHADOW_HALF, SHADOW_BOTTOM, center.z - SHADOW_HALF),
+		VGet(center.x + SHADOW_HALF, SHADOW_TOP, center.z + SHADOW_HALF));
+
+	ShadowMap_DrawSetup(shadowMap);
+	ActorsDrawShadow(actors);
+	ShadowMap_DrawEnd();
 }
 
 void SceneBase::ActorsColliderDebugDraw(const std::vector<ActorBase*>& actors)

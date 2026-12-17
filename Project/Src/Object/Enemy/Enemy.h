@@ -87,6 +87,9 @@ public:
 	// 描画(生成演出中は、ポリゴン分解で描く)
 	void Draw(void)override;
 
+	// 出現演出の間は、影を落とさない
+	void DrawShadow(void)override { if (!IsSpawning()) { CharacterBase::DrawShadow(); } }
+
 	// 生成演出の最中か
 	bool IsSpawning(void)const { return spawnEffect != nullptr; }
 

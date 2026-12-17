@@ -119,6 +119,17 @@ public:
 	// 飛ばさずに、その場で縮めて消す
 	void StartVanish(void);
 
+	// 影を受けて描くための共有データ(シェーダー・定数バッファ・白いテクスチャ)を作る / 消す
+	// 影を使う場面の読み込みと解放で呼ぶ
+	static void CreateShadowResources(void);
+	static void DeleteShadowResources(void);
+
+	// 影を受けて描くか(シャドウマップを作った場面の、メインの描画の間だけtrue)
+	static void SetShadowDrawEnabled(bool enabled) { shadowDrawEnabled = enabled; }
+
+	// 影を受けるか(DXライブラリの影はポリゴンに付かないので、自前のシェーダーで受ける)
+	bool ReceivesShadow(void)const override;
+
 protected:
 
 	/// <summary>
@@ -133,6 +144,9 @@ protected:
 
 	// 飛んでいる間の更新（落下・回転・縮小・消滅）
 	void SubUpdate(void) override;
+
+	// 影を落とす形を描く(モデルを持たないので、自分のポリゴンを描く)
+	void DrawShadow(void) override;
 
 	// メッシュの描画
 	void SubDraw(void) override;
@@ -154,7 +168,10 @@ private:
 		// 頂点数が多く16bitで足りないとき、三角形ごとに頂点を展開して持つ
 		std::vector<VERTEX3D> expanded;
 
-		DrawBatch(void) : materialIndex(0), indices16(), expanded() {}
+		// expandedの、影を受けるシェーダー用
+		std::vector<VERTEX3DSHADER> shaderExpanded;
+
+		DrawBatch(void) : materialIndex(0), indices16(), expanded(), shaderExpanded() {}
 	};
 
 	// 16bitインデックスで指せる最大の頂点数
@@ -177,6 +194,17 @@ private:
 
 	// 描画用の頂点配列（インデックス描画で使う）
 	std::vector<VERTEX3D> drawVertices;
+
+	// drawVerticesの、影を受けるシェーダー用
+	std::vector<VERTEX3DSHADER> shaderVertices;
+
+	// 影を受けるシェーダーに渡す定数バッファと、テクスチャのない面に使う白いテクスチャ(全員で共有)
+	static int shadowConstantBuffer;
+	static int whiteTexture;
+	static int shadowRefCount;
+
+	// 影を受けて描くか
+	static bool shadowDrawEnabled;
 
 	// マテリアルごとの描画データ
 	std::vector<DrawBatch> batches;
@@ -289,6 +317,12 @@ private:
 
 	// 描画用データをsourceから作り直す
 	void BuildDrawBatches(const CutMesh& source);
+
+	// 描画用データ(マテリアルごと)を描く
+	void DrawBatches(void);
+
+	// 描画用データを、影を受けるシェーダーで描く
+	void DrawBatchesWithShadow(void);
 
 	// マテリアル番号のテクスチャを取得（無ければテクスチャなし）
 	int GetTexture(int materialIndex) const;

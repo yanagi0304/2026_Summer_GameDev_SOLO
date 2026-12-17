@@ -29,6 +29,9 @@ public:
 	// 描画(生成演出中は、ポリゴン分解で描く)
 	void Draw(void)override;
 
+	// 出現演出の間は、影を落とさない
+	void DrawShadow(void)override { if (!IsSpawning()) { CharacterBase::DrawShadow(); } }
+
 	// 更新(ベイルアウト中は、動きを止めて演出だけ進める)
 	void Update(void)override;
 

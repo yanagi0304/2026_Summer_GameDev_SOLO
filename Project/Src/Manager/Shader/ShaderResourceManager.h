@@ -174,6 +174,12 @@ private:
 			"BailOutSmokeVS"
 		},
 
+		// 切れるメッシュ(影を受ける)
+		{
+			VERTEX_SHADER_TYPE::CutMeshShadow,
+			"CutMeshShadowVS"
+		},
+
 		// ホログラム
 		{
 			VERTEX_SHADER_TYPE::Hologram1Frame,
@@ -288,6 +294,12 @@ private:
 		{
 			PIXEL_SHADER_TYPE::BailOutSmoke,
 			"BailOutSmokePS"
+		},
+
+		// 切れるメッシュ(影を受ける)
+		{
+			PIXEL_SHADER_TYPE::CutMeshShadow,
+			"CutMeshShadowPS"
 		},
 
 		// ホログラム(モデル)

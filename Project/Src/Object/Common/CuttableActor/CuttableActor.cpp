@@ -7,6 +7,7 @@
 #include "../../../pch.h"
 
 #include "../../../Manager/TimeScale/TimeScale.h"
+#include "../../../Manager/Shader/ShaderResourceManager.h"
 
 #include "../MeshSlicer/CutMeshBuilder.h"
 
@@ -49,6 +50,11 @@ namespace
 		return GetColorU8(ToByte(r), ToByte(g), ToByte(b), ToByte(a));
 	}
 }
+
+int CuttableActor::shadowConstantBuffer = -1;
+int CuttableActor::whiteTexture = -1;
+int CuttableActor::shadowRefCount = 0;
+bool CuttableActor::shadowDrawEnabled = false;
 
 CuttableActor::CuttableActor(COLLIDER_TAG colliderTag, bool dynamic) :
 	ActorBase(),
@@ -578,6 +584,18 @@ Vector3 CuttableActor::RecenterMesh(CutMesh& target)
 	return center;
 }
 
+void CuttableActor::DrawShadow(void)
+{
+	if (!GetIsDraw()) { return; }
+
+	MATRIX worldMat = trans.GetWorldMatrix();
+	SetTransformToWorld(&worldMat);
+	DrawBatches();
+
+	MATRIX identMat = MGetIdent();
+	SetTransformToWorld(&identMat);
+}
+
 void CuttableActor::SubDraw(void)
 {
 	if (batches.empty()) { return; }
@@ -586,6 +604,27 @@ void CuttableActor::SubDraw(void)
 	MATRIX worldMat = trans.GetWorldMatrix();
 	SetTransformToWorld(&worldMat);
 
+	if (shadowDrawEnabled && ReceivesShadow())
+	{
+		DrawBatchesWithShadow();
+
+		// 光る断面はいつもの描画なので、影を外す(付けたままだと黒くなる)
+		SetUseShadowMap(0, -1);
+	}
+	else
+	{
+		DrawBatches();
+	}
+
+	DrawGlow();
+
+	// 変換行列を元に戻す（他の描画へ影響させない）
+	MATRIX identMat = MGetIdent();
+	SetTransformToWorld(&identMat);
+}
+
+void CuttableActor::DrawBatches(void)
+{
 	for (DrawBatch& batch : batches) {
 
 		const int texture = GetTexture(batch.materialIndex);
@@ -611,12 +650,85 @@ void CuttableActor::SubDraw(void)
 			);
 		}
 	}
+}
 
-	DrawGlow();
+void CuttableActor::DrawBatchesWithShadow(void)
+{
+	ShaderResourceManager& manager = ShaderResourceManager::GetIns();
 
-	// 変換行列を元に戻す（他の描画へ影響させない）
-	MATRIX identMat = MGetIdent();
-	SetTransformToWorld(&identMat);
+	// ワールド行列をシェーダーへ渡す(MeshColliderと同じ行列。見た目と当たり判定を一致させる)
+	const MATRIX worldMat = trans.GetWorldMatrix();
+	float* param = static_cast<float*>(GetBufferShaderConstantBuffer(shadowConstantBuffer));
+	for (int row = 0; row < 4; row++) {
+		for (int col = 0; col < 4; col++) { param[row * 4 + col] = worldMat.m[row][col]; }
+	}
+	UpdateShaderConstantBuffer(shadowConstantBuffer);
+	SetShaderConstantBuffer(shadowConstantBuffer, DX_SHADERTYPE_VERTEX, 4);
+
+	SetUseVertexShader(manager.GetVertexShader(VERTEX_SHADER_TYPE::CutMeshShadow));
+	SetUsePixelShader(manager.GetPixelShader(PIXEL_SHADER_TYPE::CutMeshShadow));
+
+	for (DrawBatch& batch : batches) {
+
+		// テクスチャのない面は白いテクスチャにする(前に使ったテクスチャが残らないように)
+		const int texture = GetTexture(batch.materialIndex);
+		SetUseTextureToShader(0, (texture != DX_NONE_GRAPH) ? texture : whiteTexture);
+
+		if (!batch.indices16.empty()) {
+
+			DrawPolygonIndexed3DToShader(
+				shaderVertices.data(),
+				static_cast<int>(shaderVertices.size()),
+				batch.indices16.data(),
+				static_cast<int>(batch.indices16.size() / 3)
+			);
+		}
+		else if (!batch.shaderExpanded.empty()) {
+
+			DrawPolygon3DToShader(
+				batch.shaderExpanded.data(),
+				static_cast<int>(batch.shaderExpanded.size() / 3)
+			);
+		}
+	}
+
+	SetUseTextureToShader(0, -1);
+	SetUseVertexShader(-1);
+	SetUsePixelShader(-1);
+	SetShaderConstantBuffer(-1, DX_SHADERTYPE_VERTEX, 4);
+}
+
+bool CuttableActor::ReceivesShadow(void) const
+{
+	// 半透明で描く物は、シェーダーで薄くできないので受けない
+	return shadowConstantBuffer >= 0 && GetDrawType() == ACTOR_DRAW_TYPE::Default;
+}
+
+void CuttableActor::CreateShadowResources(void)
+{
+	// 場面の切り替えで重なっても、最後の解放まで残す
+	++shadowRefCount;
+	if (shadowConstantBuffer >= 0) { return; }
+
+	ShaderResourceManager& manager = ShaderResourceManager::GetIns();
+	manager.CreateVertexShader(VERTEX_SHADER_TYPE::CutMeshShadow);
+	manager.CreatePixelShader(PIXEL_SHADER_TYPE::CutMeshShadow);
+
+	// ワールド行列(4x4)
+	shadowConstantBuffer = CreateShaderConstantBuffer(sizeof(float) * 16);
+
+	whiteTexture = MakeScreen(4, 4, FALSE);
+	FillGraph(whiteTexture, 255, 255, 255);
+}
+
+void CuttableActor::DeleteShadowResources(void)
+{
+	if (shadowRefCount <= 0) { return; }
+	if (--shadowRefCount > 0) { return; }
+
+	if (shadowConstantBuffer >= 0) { DeleteShaderConstantBuffer(shadowConstantBuffer); shadowConstantBuffer = -1; }
+	if (whiteTexture >= 0) { DeleteGraph(whiteTexture); whiteTexture = -1; }
+	shadowDrawEnabled = false;
 }
 
 void CuttableActor::SubRelease(void)
@@ -627,6 +739,7 @@ void CuttableActor::SubRelease(void)
 	mesh.Clear();
 	textures.clear();
 	drawVertices.clear();
+	shaderVertices.clear();
 	batches.clear();
 }
 
@@ -646,6 +759,7 @@ void CuttableActor::RebuildCollider(void)
 void CuttableActor::BuildDrawBatches(const CutMesh& source)
 {
 	drawVertices.clear();
+	shaderVertices.clear();
 	batches.clear();
 
 	if (source.vertices.empty()) { return; }
@@ -671,6 +785,23 @@ void CuttableActor::BuildDrawBatches(const CutMesh& source)
 		dst.sv = 0.0f;
 	}
 
+	// 影を受けるシェーダー用にも、同じ頂点を作る
+	shaderVertices.resize(drawVertices.size());
+
+	for (size_t i = 0; i < drawVertices.size(); i++) {
+
+		const VERTEX3D& src = drawVertices[i];
+		VERTEX3DSHADER& dst = shaderVertices[i];
+		dst = VERTEX3DSHADER{};
+
+		dst.pos = src.pos;
+		dst.norm = src.norm;
+		dst.dif = src.dif;
+		dst.spc = src.spc;
+		dst.u = src.u;
+		dst.v = src.v;
+	}
+
 	// 16bitインデックスで頂点を指せるか
 	const bool useIndex16 = source.vertices.size() <= INDEX16_VERTEX_MAX;
 
@@ -694,6 +825,7 @@ void CuttableActor::BuildDrawBatches(const CutMesh& source)
 			batch.expanded.reserve(indexNum);
 			for (size_t i = 0; i < indexNum; i++) {
 				batch.expanded.push_back(drawVertices[sub.indices[i]]);
+				batch.shaderExpanded.push_back(shaderVertices[sub.indices[i]]);
 			}
 		}
 

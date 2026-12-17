@@ -19,6 +19,9 @@ public:
 
     void OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const CollisionResult& result)override;
 
+    // ”¼“§–¾‚Ì”Â‚È‚Ì‚ÅA‰e‚ğ—‚Æ‚³‚È‚¢
+    void DrawShadow(void) override {}
+
     void OnEquip(void)override;
 	void OnUnequip(void)override;
 

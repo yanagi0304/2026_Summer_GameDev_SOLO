@@ -97,6 +97,12 @@ public:
 
 	// 外部から吹っ飛ばす
 	virtual void Launch(const Vector3& vec);
+
+	// 影を落とす形を、シャドウマップへ描く(初期はモデルをそのまま描く。モデルがなければ何もしない)
+	virtual void DrawShadow(void);
+
+	// ほかの物の影を受けるか(DXライブラリの影は、モデルの描画にしか正しく付かないので、初期はモデルを持つ時だけ)
+	virtual bool ReceivesShadow(void)const { return trans.model >= 0; }
 private:
 
 	// 物理挙動制御

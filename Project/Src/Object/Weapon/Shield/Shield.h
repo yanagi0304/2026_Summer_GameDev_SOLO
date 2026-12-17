@@ -31,6 +31,9 @@ public:
     //デフォルト描画タイプの設定
     ACTOR_DRAW_TYPE DefaultDrawType(void)const override { return ACTOR_DRAW_TYPE::Alpha; }
 
+    // 半透明の板なので、影を落とさない
+    void DrawShadow(void) override {}
+
     // 最初と最後の処理
     void OnEquip(void)override;
     void OnUnequip(void)override;
