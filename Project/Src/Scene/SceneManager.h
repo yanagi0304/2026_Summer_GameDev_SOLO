@@ -233,6 +233,9 @@ private:
 	// 現在読み込み中のシーン
 	std::unique_ptr<SceneBase> loadingScene;
 
+	// ロード画面を1回描いたか(描いて画面に出してから、シーンのロードを始める)
+	bool loadingScreenDrawn = false;
+
 	// 読み込み完了後の反映方法
 	LOAD_COMMIT loadCommit;
 
