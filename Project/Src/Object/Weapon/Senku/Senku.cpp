@@ -149,8 +149,8 @@ void Senku::OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const Co
 	if (!hitEffectDone)
 	{
 		hitEffectDone = true;
-		TimeScale::GetIns().HitStop(4);
-		CurrentCamera::Get().Shake(18.0f, 10);
+		TimeScale::GetIns().HitStop(9);
+		CurrentCamera::Get().Shake(50.0f, 15);
 		if (slashEffect != nullptr) { slashEffect->Hit(); }
 	}
 }
