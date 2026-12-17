@@ -19,18 +19,17 @@ namespace
 	// 流す内容
 	constexpr const char* CREDITS_PATH = "Data/GameClear/Credits.csv";
 
-	// 流れる速さ(ピクセル/フレーム)と、決定キーを押している間の倍率
-	constexpr float SCROLL_SPEED = 1.2f;
-	constexpr float FAST_RATE = 5.0f;
-
 	// 最後の文が、出てから決定キーで戻れるようになるまで / 消えるまで(フレーム)
 	constexpr int END_WAIT = 60;
 	constexpr int END_FADE = 60;
 
 	// 色
-	constexpr unsigned int TITLE_COLOR = 0xffffff;
-	constexpr unsigned int ROLE_COLOR = 0x60b8ff;
-	constexpr unsigned int NAME_COLOR = 0xffffff;
+	constexpr unsigned int TEXT_COLOR = 0xffffff;
+	constexpr unsigned int BACK_COLOR = 0x061210;
+
+	// 割った数を出す位置
+	constexpr int COUNT_X = 30;
+	constexpr int COUNT_Y = 24;
 
 	// 横の中央に文字を描く
 	void DrawCenterString(int y, const std::string& text, unsigned int color, int font)
@@ -49,18 +48,26 @@ void GameClearScene::SubPostLoad(void)
 	// 音声のシーン切り替え
 	Snd::GetIns().ChangeScene("GameClear");
 
-	LoadCredits();
+	// モデルの読み込みなど(非同期で読まれる)
+	stage.Load(LoadCredits());
 }
 
-void GameClearScene::LoadCredits(void)
+void GameClearScene::SubPostInit(void)
 {
-	lines.clear();
+	// 文字テクスチャ・ブロック・キャラの準備(読み込みが終わってから行う)
+	stage.Init();
+}
+
+std::vector<StaffRollStage::Line> GameClearScene::LoadCredits(void)
+{
+	using KIND = StaffRollStage::KIND;
+
+	std::vector<StaffRollStage::Line> lines;
 	endText.clear();
 
 	// 1行が「種類,文字」(空行と、#で始まる行は飛ばす)
 	std::ifstream file(CREDITS_PATH);
 	std::string row;
-	int y = 0;
 	while (std::getline(file, row))
 	{
 		if (!row.empty() && row.back() == '\r') { row.pop_back(); }
@@ -74,7 +81,7 @@ void GameClearScene::LoadCredits(void)
 		while (!text.empty() && text.back() == ',') { text.pop_back(); }
 		if (text.size() >= 2 && text.front() == '"' && text.back() == '"') { text = text.substr(1, text.size() - 2); }
 
-		Line line;
+		StaffRollStage::Line line;
 		if (kindText == "Title") { line.kind = KIND::Title; }
 		else if (kindText == "Role") { line.kind = KIND::Role; }
 		else if (kindText == "Name") { line.kind = KIND::Name; }
@@ -83,45 +90,21 @@ void GameClearScene::LoadCredits(void)
 		else { continue; }
 
 		line.text = text;
-		line.y = y;
-		y += HeightOf(line.kind);
 		lines.push_back(line);
 	}
 
-	totalHeight = y;
-}
-
-int GameClearScene::FontOf(KIND kind)
-{
-	switch (kind)
-	{
-	case KIND::Title:	return Font::GetIns().GetFont(FontKinds::Marumiya80);
-	case KIND::Role:	return Font::GetIns().GetFont(FontKinds::Marumiya40);
-	default:			return Font::GetIns().GetFont(FontKinds::Marumiya50);
-	}
-}
-
-int GameClearScene::HeightOf(KIND kind)
-{
-	switch (kind)
-	{
-	case KIND::Title:	return 140;
-	case KIND::Role:	return 60;
-	case KIND::Space:	return 120;
-	default:			return 70;
-	}
+	return lines;
 }
 
 void GameClearScene::SubPostUpdate(void)
 {
-	const bool enter = Input::GetIns().GetInfo(KEY_TYPE::Enter).now;
-	const bool finished = scroll >= static_cast<float>(App::SCREEN_SIZE_Y + totalHeight);
+	stage.Update();
 
-	// 流し終わるまでは、決定キーで速く流す
-	if (!finished) { scroll += SCROLL_SPEED * (enter ? FAST_RATE : 1.0f); }
-	else { endFrame++; }
+	const bool finished = stage.IsFinished();
+	if (finished) { endFrame++; }
 
-	// 最後の文が出てから、決定キーかEscでタイトルへ戻る(途中でもEscなら戻れる)
+	// 最後の文が出てから決定キーで、Escなら途中でもタイトルへ戻る
+	// (決定キーはジャンプと同じボタンなので、流れている間は使わない)
 	const bool back = Input::GetIns().GetInfo(KEY_TYPE::End).down
 		|| (finished && endFrame >= END_WAIT && Input::GetIns().GetInfo(KEY_TYPE::Enter).down);
 	if (back && !isLeaving)
@@ -133,31 +116,31 @@ void GameClearScene::SubPostUpdate(void)
 
 void GameClearScene::SubUiDraw(void)
 {
-	DrawBox(0, 0, App::SCREEN_SIZE_X, App::SCREEN_SIZE_Y, 0x000000, TRUE);
+	DrawBox(0, 0, App::SCREEN_SIZE_X, App::SCREEN_SIZE_Y, BACK_COLOR, TRUE);
 
-	// 下から上へ流す(画面の下端から入って、上端から出ていく)
-	const int top = App::SCREEN_SIZE_Y - static_cast<int>(scroll);
-	for (const Line& line : lines)
-	{
-		const int y = top + line.y;
-		if (y < -HeightOf(line.kind) || y > App::SCREEN_SIZE_Y) { continue; }
-		if (line.kind == KIND::Space) { continue; }
+	// ブロックとキャラ(3D)
+	stage.Draw();
 
-		const unsigned int color = line.kind == KIND::Role ? ROLE_COLOR : (line.kind == KIND::Title ? TITLE_COLOR : NAME_COLOR);
-		DrawCenterString(y, line.text, color, FontOf(line.kind));
-	}
+	// 割った数
+	const std::string count = "BREAK " + std::to_string(stage.GetBrokenCount()) + " / " + std::to_string(stage.GetBlockCount());
+	DrawStringToHandle(COUNT_X, COUNT_Y, count.c_str(), TEXT_COLOR, Font::GetIns().GetFont(FontKinds::Marumiya40));
 
 	// 流し終わったら、最後の文を中央に出す
 	if (endFrame > 0 && !endText.empty())
 	{
 		const float rate = (std::min)(1.0f, static_cast<float>(endFrame) / END_FADE);
 		SetDrawBlendMode(DX_BLENDMODE_ALPHA, static_cast<int>(255 * rate));
-		DrawCenterString(App::SCREEN_SIZE_Y / 2 - 40, endText, TITLE_COLOR, FontOf(KIND::Title));
+		DrawCenterString(App::SCREEN_SIZE_Y / 2 - 40, endText, TEXT_COLOR, Font::GetIns().GetFont(FontKinds::Marumiya80));
 
 		if (endFrame >= END_WAIT && (endFrame / 30) % 2 == 0)
 		{
-			DrawCenterString(App::SCREEN_SIZE_Y - 80, "Space / Bボタン でタイトルへ", NAME_COLOR, Font::GetIns().GetFont(FontKinds::Default20));
+			DrawCenterString(App::SCREEN_SIZE_Y - 80, "Space / Bボタン でタイトルへ", TEXT_COLOR, Font::GetIns().GetFont(FontKinds::Default20));
 		}
 		SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 	}
+}
+
+void GameClearScene::SubPostRelease(void)
+{
+	stage.Release();
 }

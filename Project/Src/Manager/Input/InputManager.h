@@ -141,6 +141,9 @@ public:
 
 		// シーンの再ロード
 		DebugReload,
+
+		// スタッフロールへすぐ移る(デバッグビルドのみ)
+		DebugStaffRoll,
 #pragma endregion
 
 		Max,

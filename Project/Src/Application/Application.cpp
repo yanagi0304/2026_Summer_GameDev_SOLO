@@ -136,6 +136,11 @@ void Application::Run(void)
 		if (Input::GetIns().GetInfo(KEY_TYPE::DebugDrawSwitch).down) { DrawDebugSwitch(); }
 		if (Input::GetIns().GetInfo(KEY_TYPE::DebugStageMeshDrawSwitch).down) { DrawStageMeshSwitch(); }
 
+#ifdef _DEBUG
+		// スタッフロールへすぐ移る(クリアしなくても確認できるように)
+		if (Input::GetIns().GetInfo(KEY_TYPE::DebugStaffRoll).down) { SceneManager::GetIns().ChangeSceneFade(SCENE_ID::GameClear); }
+#endif // _DEBUG
+
 		// フレームレート計算
 		fps->CalcFrameRate();
 

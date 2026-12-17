@@ -5,9 +5,11 @@
 
 #include"../SceneBase.h"
 
+#include "../../Object/StaffRoll/StaffRollStage.h"
+
 // クリアした後のスタッフロール
-// 文字が下から上へ流れ、最後に「Thank you for playing!」が残る
-// 決定キーを押している間は速く流れ、流れ終わった後に押すとタイトルへ戻る
+// 名前の1文字ずつがブロックになって下から上がってくる。キャラで乗ったり、下から叩いて割ったりして遊べる
+// 流れ終わると「Thank you for playing!」と割った数が出て、決定キーでタイトルへ戻る(Escなら途中でも戻れる)
 // 流す内容は Data/GameClear/Credits.csv に書く
 class GameClearScene : public SceneBase
 {
@@ -22,57 +24,33 @@ private:
 	// 読み込み
 	void SubPostLoad(void)override;
 
+	// 初期化
+	void SubPostInit(void)override;
+
 	// 更新
 	void SubPostUpdate(void)override;
 
 	// UI描画
 	void SubUiDraw(void)override;
 
+	// 解放
+	void SubPostRelease(void)override;
+
 #pragma endregion
 
-	// 当たり判定管理は使用しない
+	// 当たり判定管理は使用しない(ブロックとの当たりは StaffRollStage が自分で調べる)
 	bool UseCollisionManager(void)const override { return false; }
 
-	// 1行の種類
-	enum class KIND
-	{
-		Title,	// 大きな見出し
-		Role,	// 役割(青い小さめの文字)
-		Name,	// 名前
-		Space,	// 空白
-		End,	// 最後に画面の中央で止まる文
-	};
+	// 流す内容をファイルから読み込む(最後に止まる文は endText に入れる)
+	std::vector<StaffRollStage::Line> LoadCredits(void);
 
-	// 流れる1行
-	struct Line
-	{
-		KIND kind = KIND::Name;
-		std::string text;
-
-		// 一番上の行からの位置(ピクセル)
-		int y = 0;
-	};
-
-	// 流す内容をファイルから読み込み、並べる
-	void LoadCredits(void);
-
-	// 種類ごとの文字の大きさ・行の高さ
-	static int FontOf(KIND kind);
-	static int HeightOf(KIND kind);
-
-	// 流れる行(最後の文は含めない)
-	std::vector<Line> lines;
+	// 遊べるスタッフロール本体
+	StaffRollStage stage;
 
 	// 最後に止まる文(なければ空)
 	std::string endText;
 
-	// 流れる行の、全体の高さ
-	int totalHeight = 0;
-
-	// 流した量(ピクセル)
-	float scroll = 0.0f;
-
-	// 最後の文が出てからのフレーム数
+	// 流し終わってからのフレーム数
 	int endFrame = 0;
 
 	// タイトルへ戻り始めたか

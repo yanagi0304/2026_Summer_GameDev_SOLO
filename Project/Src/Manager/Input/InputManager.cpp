@@ -220,6 +220,9 @@ void InputManager::Init(void)
 	// シーンの再ロード
 	SET_KEYBOARD(KEY_TYPE::DebugReload, KEY_INPUT_MINUS);
 
+	// スタッフロールへすぐ移る(デバッグビルドのみ。F3・F4はゲームシーンのデバッグで使っている)
+	SET_KEYBOARD(KEY_TYPE::DebugStaffRoll, KEY_INPUT_F5);
+
 #pragma endregion
 }
 

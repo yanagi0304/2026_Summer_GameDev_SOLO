@@ -510,7 +510,7 @@ void Jazz::SubInit(void)
 
 	AnimePlay(CHARACTER_ANIME::IDLE);
 //	for (auto& w : mainSlot.set) { w.second->SetIsActive(false); }
-	WeaponChange(TriggerType::KOGETSU);
+	SwitchWeapon(mainSlot, trigger->GetMainTrigger(), TriggerType::KOGETSU);
 
 	// 生成演出の準備
 	if (spawnParams.frames > 0.0f)
@@ -584,40 +584,40 @@ void Jazz::UpdateKogetsuSheath(void)
 	kogetsu->SetSheathed(!(s == STATE::Kogetsu || s == STATE::Idle));
 }
 
-void Jazz::WeaponChange(TriggerType type)
-{
-	const auto& mains = trigger->GetMainTrigger();
-
-	if (mains.empty()) { return; }
-
-	if (type == TriggerType::NONE) {
-		mainSlot.currentIndex = (mainSlot.currentIndex + 1) % (int)mains.size();
-	}
-	else if (auto it = std::find(mains.begin(), mains.end(), type); it != mains.end()) {
-		mainSlot.currentIndex = (int)(it - mains.begin());
-	}
-	else {
-		return;   // 未登録の武器は無視する
-	}
-
-	// 同じ武器なら何もしない
-	const TriggerType next = mains[mainSlot.currentIndex];
-	if (next == mainSlot.currentID) { return; }
-
-	// 前の武器だけ止める
-	if (auto prev = mainSlot.set.find(mainSlot.currentID); prev != mainSlot.set.end()) {
-		prev->second->SetIsActive(false);
-	}
-
-	// 新しい武器だけ起動する
-	mainSlot.currentID = next;
-	mainSlot.set.at(mainSlot.currentID)->SetIsActive(true);
-
-	// Idle中のみ即座に反映。Move/Jump中は上書きしない（Idle復帰時に現武器のIdleが再生される）
-	if (static_cast<STATE>(GetState()) == STATE::Idle) {
-		AnimePlay(mainSlot.set.at(mainSlot.currentID)->GetIdleAnimeID());
-	}
-}
+//void Jazz::WeaponChange(TriggerType type)
+//{
+//	const auto& mains = trigger->GetMainTrigger();
+//
+//	if (mains.empty()) { return; }
+//
+//	if (type == TriggerType::NONE) {
+//		mainSlot.currentIndex = (mainSlot.currentIndex + 1) % (int)mains.size();
+//	}
+//	else if (auto it = std::find(mains.begin(), mains.end(), type); it != mains.end()) {
+//		mainSlot.currentIndex = (int)(it - mains.begin());
+//	}
+//	else {
+//		return;   // 未登録の武器は無視する
+//	}
+//
+//	// 同じ武器なら何もしない
+//	const TriggerType next = mains[mainSlot.currentIndex];
+//	if (next == mainSlot.currentID) { return; }
+//
+//	// 前の武器だけ止める
+//	if (auto prev = mainSlot.set.find(mainSlot.currentID); prev != mainSlot.set.end()) {
+//		prev->second->SetIsActive(false);
+//	}
+//
+//	// 新しい武器だけ起動する
+//	mainSlot.currentID = next;
+//	mainSlot.set.at(mainSlot.currentID)->SetIsActive(true);
+//
+//	// Idle中のみ即座に反映。Move/Jump中は上書きしない（Idle復帰時に現武器のIdleが再生される）
+//	if (static_cast<STATE>(GetState()) == STATE::Idle) {
+//		AnimePlay(mainSlot.set.at(mainSlot.currentID)->GetIdleAnimeID());
+//	}
+//}
 
 void Jazz::SwitchWeapon(WeaponSlot& slot, const std::vector<TriggerType>& triggers, TriggerType type)
 {

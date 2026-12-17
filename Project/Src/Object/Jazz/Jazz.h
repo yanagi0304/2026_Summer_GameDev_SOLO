@@ -178,7 +178,7 @@ private:
 	void UpdateKogetsuSheath(void);
 	
 	//武器の切り替え（引数省略で次の番号のウェポンへ切り替え）
-	void WeaponChange(TriggerType type = TriggerType::NONE);
+	//void WeaponChange(TriggerType type = TriggerType::NONE);
 
 	// 指定スロットの武器を切り替える(NONEなら次の武器へ)
 	void SwitchWeapon(WeaponSlot& slot,  const std::vector<TriggerType>& triggers,TriggerType type = TriggerType::NONE );

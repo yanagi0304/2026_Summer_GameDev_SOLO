@@ -149,6 +149,13 @@ $(ProjectDir)Lib\Enet;</AdditionalLibraryDirectories>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="Src\Object\StaffRoll\LetterAtlas.cpp" />
+    <ClCompile Include="Src\Object\StaffRoll\FragmentPool.cpp" />
+    <ClCompile Include="Src\Object\StaffRoll\StaffRollAsteroid.cpp" />
+    <ClCompile Include="Src\Object\StaffRoll\LetterBlock.cpp" />
+    <ClCompile Include="Src\Object\StaffRoll\StaffRollParams.cpp" />
+    <ClCompile Include="Src\Object\StaffRoll\StaffRollPlayer.cpp" />
+    <ClCompile Include="Src\Object\StaffRoll\StaffRollStage.cpp" />
+    <ClCompile Include="Src\Object\StaffRoll\TexturedCube.cpp" />
     <ClCompile Include="Src\Object\Jazz\State\PlayerSenkuState.cpp" />
     <ClCompile Include="Src\Object\Weapon\Shield\AutoShield.cpp" />
     <ClCompile Include="Src\Object\Weapon\Senku\Senku.cpp" />
@@ -279,6 +286,13 @@ $(ProjectDir)Lib\Enet;</AdditionalLibraryDirectories>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Src\Object\StaffRoll\LetterAtlas.h" />
+    <ClInclude Include="Src\Object\StaffRoll\FragmentPool.h" />
+    <ClInclude Include="Src\Object\StaffRoll\StaffRollAsteroid.h" />
+    <ClInclude Include="Src\Object\StaffRoll\LetterBlock.h" />
+    <ClInclude Include="Src\Object\StaffRoll\StaffRollParams.h" />
+    <ClInclude Include="Src\Object\StaffRoll\StaffRollPlayer.h" />
+    <ClInclude Include="Src\Object\StaffRoll\StaffRollStage.h" />
+    <ClInclude Include="Src\Object\StaffRoll\TexturedCube.h" />
     <ClInclude Include="resource1.h" />
     <ClInclude Include="Src\Object\Jazz\State\PlayerSenkuState.h" />
     <ClInclude Include="Src\Object\Weapon\Shield\AutoShield.h" />
