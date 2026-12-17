@@ -25,6 +25,7 @@
 #include "../Common/AnimationController/AnimationController.h"
 
 #include "../TriggerUI/TriggerUI.h"
+#include "../TriggerUI/TrionGauge.h"
 
 #include "../Weapon/WeaponBase.h"
 #include "../Weapon/Kogetsu/Kogetsu.h"
@@ -166,6 +167,9 @@ void Jazz::Load(void)
 
 	// トリガーUI管理クラスをJazzクラスの下位クラスとして登録
 	AddChildActor(trigger);
+
+	// トリオンの残りのゲージ
+	AddChildActor(new TrionGauge([this]() { return GetTrionRatio(); }));
 
 #pragma region 武器の生成
 
@@ -672,17 +676,6 @@ Vector3 Jazz::InputVec(void) const
 
 void Jazz::SubDraw(void)
 {
-	// 【仮】残りトリオンの描画
-	const int gaugeX = Application ::SCREEN_SIZE_X_HALF;
-	const int gaugeY = Application::SCREEN_SIZE_Y - 60;
-	const int gaugeW = 360;
-	const int gaugeH = 22;
-	const float trionRatio = std::clamp(GetTrionRatio(), 0.0f, 1.0f);
-	DrawBox(gaugeX - 3, gaugeY - 3, gaugeX + gaugeW + 3, gaugeY + gaugeH + 3, 0x000000, TRUE);
-	DrawBox(gaugeX, gaugeY, gaugeX + static_cast<int>(gaugeW * trionRatio), gaugeY + gaugeH, 0x30c0ff, TRUE);
-	DrawBox(gaugeX - 3, gaugeY - 3, gaugeX + gaugeW + 3, gaugeY + gaugeH + 3, 0xffffff, FALSE);
-	DrawFormatString(gaugeX, gaugeY - 22, 0xffffff, "TRION  %.0f%%", trionRatio * 100.0f);
-
 	// ロックオン中の目標の印
 	lockOn.DrawMarker();
 

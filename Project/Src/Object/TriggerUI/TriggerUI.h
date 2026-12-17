@@ -4,6 +4,8 @@
 
 #include "../Weapon/TriggerTypeDefine.h"
 
+#include "../../Application/Application.h"
+
 // 画面左下の、トリガーの一覧
 // ・左がサブ(左手)、右がメイン(右手)。選んでいるトリガーが光る
 // ・画像は使わず、斜めの枠と文字を線と板で描く
@@ -21,6 +23,11 @@ public:
 	void Setweapon(const TriggerType trigger) { currentTrig_ = trigger; }
 	std::vector<TriggerType> GetMainTrigger(void) const { return mainTrig_; }
 	std::vector<TriggerType> GetSubTrigger(void) const { return subTrig_; }
+
+	// 一覧全体の左端・上端(見出しを含む)・幅(トリオンのゲージを、この上にそろえて置く)
+	static constexpr float PanelLeft(void) { return MARGIN; }
+	static constexpr float PanelTop(void) { return Application::SCREEN_SIZE_Y - MARGIN - (HEADER_H + ROW_NUM * SLOT_H + (ROW_NUM - 1) * SLOT_GAP); }
+	static constexpr float PanelWidth(void) { return SLOT_W * 2.0f + COLUMN_GAP; }
 
 private:
 

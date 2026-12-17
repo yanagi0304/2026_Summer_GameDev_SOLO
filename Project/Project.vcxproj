@@ -245,6 +245,7 @@ $(ProjectDir)Lib\Enet;</AdditionalLibraryDirectories>
     <ClCompile Include="Src\Object\Stage\Building\Building.cpp" />
     <ClCompile Include="Src\Object\Radar\Radar.cpp" />
     <ClCompile Include="Src\Object\TriggerUI\TriggerUI.cpp" />
+    <ClCompile Include="Src\Object\TriggerUI\TrionGauge.cpp" />
     <ClCompile Include="Src\Object\Weapon\Asteroid\Asteroid.cpp" />
     <ClCompile Include="Src\Object\Weapon\Grasshopper\Grasshopper.cpp" />
     <ClCompile Include="Src\Object\Weapon\Kogetsu\Kogetsu.cpp" />
@@ -401,6 +402,7 @@ $(ProjectDir)Lib\Enet;</AdditionalLibraryDirectories>
     <ClInclude Include="Src\Object\Stage\Building\Building.h" />
     <ClInclude Include="Src\Object\Radar\Radar.h" />
     <ClInclude Include="Src\Object\TriggerUI\TriggerUI.h" />
+    <ClInclude Include="Src\Object\TriggerUI\TrionGauge.h" />
     <ClInclude Include="Src\Object\Weapon\Asteroid\Asteroid.h" />
     <ClInclude Include="Src\Object\Weapon\Grasshopper\Grasshopper.h" />
     <ClInclude Include="Src\Object\Weapon\Kogetsu\Kogetsu.h" />
