@@ -211,7 +211,7 @@ void TitleScene::SubUiDraw(void)
 	// モデルをホログラムで描画
 	hologramShader.DrawModel(trans);
 
-	DrawStringToHandle(0, 0, "タイトル", 0xffffff, Font::GetIns().GetFont(FontKinds::Marumiya40));
+	//DrawStringToHandle(0, 0, "タイトル", 0xffffff, Font::GetIns().GetFont(FontKinds::Marumiya40));
 
 
 }
