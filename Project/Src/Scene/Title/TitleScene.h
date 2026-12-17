@@ -10,6 +10,8 @@
 #include "../../Object/Common/Shader/HologramShader.h"
 #include "../../Object/Common/Shader/GlitchImageShader.h"
 
+#include "../../Object/Stage/RuinCity/RuinCity.h"
+
 #include "../../Object/Common/Transform/Transform.h"
 
 #include "../../Object/Common/AnimationController/AnimationController.h"
@@ -113,6 +115,9 @@ private:
 
 	// タイトルロゴにかけるノイズのシェーダー
 	GlitchImageShader logoShader;
+
+	// 背景の窓に映す、荒れ果てた街
+	RuinCity ruinCity;
 
 	// モデル情報
 	Transform trans;

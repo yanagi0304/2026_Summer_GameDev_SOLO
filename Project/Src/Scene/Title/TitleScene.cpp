@@ -125,6 +125,9 @@ void TitleScene::SubPostLoad(void)
 	cameraFar = parameter.GetParameter(PARAMETER_FILE, "CameraFar");
 
 #pragma endregion
+
+	// 背景の窓に映す街(モデルを読み始めるだけ。壊すのは読み込みが終わった後)
+	ruinCity.Load();
 }
 
 void TitleScene::SubPostInit(void)
@@ -132,6 +135,9 @@ void TitleScene::SubPostInit(void)
 	// シェーダーの初期化
 	hologramShader.Init();
 	logoShader.Init();
+
+	// 街のビルを壊して、煙や火を出し始める
+	ruinCity.Init();
 
 	// 待機アニメーションをループ再生
 	anime = new AnimationController(trans.model);
@@ -178,10 +184,16 @@ void TitleScene::SubPostUpdate(void)
 	hologramShader.Update();
 	logoShader.Update();
 
+	// 街の煙や火を動かす
+	ruinCity.Update();
+
 }
 
 void TitleScene::SubUiDraw(void)
 {
+
+	// 背景の窓に映る街(背景画像の透けている所からだけ見える)
+	ruinCity.Draw();
 
 	// 背景画像の描画
 	background.Draw();
@@ -227,4 +239,7 @@ void TitleScene::SubPostRelease(void)
 	// シェーダーの解放
 	hologramShader.Release();
 	logoShader.Release();
+
+	// 街の解放
+	ruinCity.Release();
 }
