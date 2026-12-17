@@ -9,6 +9,8 @@
 #include "../../Manager/Input/InputManager.h"
 #include "../../Manager/Font/FontManager.h"
 
+#include "../KeyGuide/KeyGuide.h"
+
 namespace
 {
 	// ウィンドウの範囲
@@ -172,7 +174,9 @@ void MessageWindow::SubDraw(void)
 
 	// 送りの案内(点滅)
 	if (IsAllShown() && (frame / 30) % 2 == 0) {
-		DrawStringToHandle(WINDOW_RIGHT - 250, NAME_TOP + 10, "Space / Bボタン ▼", 0xffffff, Font::GetIns().GetFont(FontKinds::Default20));
+		const int guideFont = Font::GetIns().GetFont(FontKinds::Default20);
+		const std::string guide = "{Enter} ▼";
+		KeyGuide::DrawGuide(WINDOW_RIGHT - 30.0f - KeyGuide::GuideWidth(guide, guideFont), NAME_TOP + 6.0f, guide, 0xffffff, guideFont);
 	}
 }
 

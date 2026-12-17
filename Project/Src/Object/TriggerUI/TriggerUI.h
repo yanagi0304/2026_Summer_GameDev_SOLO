@@ -4,6 +4,8 @@
 
 #include "../Weapon/TriggerTypeDefine.h"
 
+#include "../../Manager/Input/InputManager.h"
+
 #include "../../Application/Application.h"
 
 // 画面左下の、トリガーの一覧
@@ -81,7 +83,7 @@ private:
 	void UpdateColumn(Column& column, int index);
 
 	// 1列を描く
-	void DrawColumn(float x, float top, const char* label, const char* key,
+	void DrawColumn(float x, float top, const char* label, KEY_TYPE key,
 		const std::vector<TriggerType>& triggers, int index, const Column& column)const;
 
 	// 画面に出すトリガーの名前

@@ -63,6 +63,7 @@
     <ClCompile Include="Src\Object\Jazz\Jazz.cpp" />
     <ClCompile Include="Src\Object\Radar\Radar.cpp" />
     <ClCompile Include="Src\Object\TriggerUI\TriggerUI.cpp" />
+    <ClCompile Include="Src\Object\KeyGuide\KeyGuide.cpp" />
     <ClCompile Include="Src\Object\Weapon\Asteroid\Asteroid.cpp" />
     <ClCompile Include="Src\Object\Weapon\Grasshopper\Grasshopper.cpp" />
     <ClCompile Include="Src\Object\Weapon\Kogetsu\Kogetsu.cpp" />
@@ -220,6 +221,7 @@
     <ClInclude Include="Src\Object\Jazz\Jazz.h" />
     <ClInclude Include="Src\Object\Radar\Radar.h" />
     <ClInclude Include="Src\Object\TriggerUI\TriggerUI.h" />
+    <ClInclude Include="Src\Object\KeyGuide\KeyGuide.h" />
     <ClInclude Include="Src\Object\Common\AnimationController\CharacterAnimeTypeDefine.h" />
     <ClInclude Include="Src\Object\Weapon\Asteroid\Asteroid.h" />
     <ClInclude Include="Src\Object\Weapon\Grasshopper\Grasshopper.h" />

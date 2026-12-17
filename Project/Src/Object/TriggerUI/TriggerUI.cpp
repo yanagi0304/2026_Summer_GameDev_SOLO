@@ -6,6 +6,8 @@
 
 #include "../../Application/Application.h"
 
+#include "../KeyGuide/KeyGuide.h"
+
 namespace
 {
 	// 色
@@ -81,29 +83,28 @@ void TriggerUI::SubDraw()
 	const float top = Application::SCREEN_SIZE_Y - MARGIN - (HEADER_H + ROW_NUM * SLOT_H + (ROW_NUM - 1) * SLOT_GAP);
 
 	// 左手がサブ、右手がメイン
-	DrawColumn(MARGIN, top, "SUB", "Q", subTrig_, subCurrentIndex_, subColumn_);
-	DrawColumn(MARGIN + SLOT_W + COLUMN_GAP, top, "MAIN", "E", mainTrig_, mainCurrentIndex_, mainColumn_);
+	DrawColumn(MARGIN, top, "SUB", KEY_TYPE::PlayerSubSwitch, subTrig_, subCurrentIndex_, subColumn_);
+	DrawColumn(MARGIN + SLOT_W + COLUMN_GAP, top, "MAIN", KEY_TYPE::PlayerMainSwitch, mainTrig_, mainCurrentIndex_, mainColumn_);
 
 	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 }
 
-void TriggerUI::DrawColumn(float x, float top, const char* label, const char* key,
+void TriggerUI::DrawColumn(float x, float top, const char* label, KEY_TYPE key,
 	const std::vector<TriggerType>& triggers, int index, const Column& column) const
 {
 // 見出しは切り替えキー・名前・線
 #pragma region 見出し
 
+	// 切り替えキー(パッドで遊んでいるときはLB/RBになる)
+	const float keyW = KeyGuide::DrawKey(x, top + 3.0f, key, 24.0f, 240);
+	const float labelX = x + keyW + 8.0f;
+
 	SetDrawBlendMode(DX_BLENDMODE_ALPHA, 230);
-	DrawBoxAA(x, top + 4.0f, x + 22.0f, top + 26.0f, CYAN, FALSE, 1.5f);
-
-	const int keyW = GetDrawStringWidthToHandle(key, static_cast<int>(std::strlen(key)), labelFont_);
-	DrawStringToHandle(static_cast<int>(x + 11.0f) - keyW / 2, static_cast<int>(top) + 7, key, CYAN, labelFont_);
-
-	DrawStringToHandle(static_cast<int>(x + 30.0f), static_cast<int>(top) + 5, label, 0xffffff, labelFont_);
+	DrawStringToHandle(static_cast<int>(labelX), static_cast<int>(top) + 5, label, 0xffffff, labelFont_);
 
 	const int labelW = GetDrawStringWidthToHandle(label, static_cast<int>(std::strlen(label)), labelFont_);
 	SetDrawBlendMode(DX_BLENDMODE_ALPHA, 140);
-	DrawLineAA(x + 38.0f + labelW, top + 15.0f, x + SLOT_W, top + 15.0f, CYAN_DIM, 1.0f);
+	DrawLineAA(labelX + 8.0f + labelW, top + 15.0f, x + SLOT_W, top + 15.0f, CYAN_DIM, 1.0f);
 
 #pragma endregion
 

@@ -201,22 +201,6 @@ public:
 	// 最後の入力の種類(キーボード,マウスorコントローラー)を判別するフラグ（true = コントローラー、false = キーボード,マウス）
 	bool LastInputKinds(void)const { return lastInputKinds; }
 
-private:
-
-	// 初期化処理
-	void Init(void);
-	// 終了処理
-	void Release(void);
-
-	// キーに関する更新
-	void KeyUpdate(void);
-
-	// プレイヤー操作を禁止しているか
-	bool playerLocked = false;
-
-	// キーの情報
-	KEY_INFO keyInfo[(int)KEY_TYPE::Max];
-
 	// コントローラーのボタン以外のキーの種類
 	enum class CONTROLLER_OTHERS
 	{
@@ -233,6 +217,28 @@ private:
 		LeftTrigger,
 		RightTrigger,
 	};
+
+	// 割り当てたキーの一覧(画面にキーを出すときに使う)
+	const std::vector<int>& GetKeyboardFormat(KEY_TYPE k)const { return keyboardFormat[(int)k]; }
+	const std::vector<int>& GetMouseButtonFormat(KEY_TYPE k)const { return mouseButtonFormat[(int)k]; }
+	const std::vector<int>& GetControllerButtonFormat(KEY_TYPE k)const { return controllerButtonFormat[(int)k]; }
+	const std::vector<CONTROLLER_OTHERS>& GetControllerOthersFormat(KEY_TYPE k)const { return controllerOthersFormat[(int)k]; }
+
+private:
+
+	// 初期化処理
+	void Init(void);
+	// 終了処理
+	void Release(void);
+
+	// キーに関する更新
+	void KeyUpdate(void);
+
+	// プレイヤー操作を禁止しているか
+	bool playerLocked = false;
+
+	// キーの情報
+	KEY_INFO keyInfo[(int)KEY_TYPE::Max];
 
 	// キーボードの登録情報
 	std::vector<int>keyboardFormat[(int)KEY_TYPE::Max];

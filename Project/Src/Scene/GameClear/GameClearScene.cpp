@@ -14,6 +14,8 @@
 
 #include "../SceneManager.h"
 
+#include "../../Object/KeyGuide/KeyGuide.h"
+
 namespace
 {
 	// 流す内容
@@ -134,7 +136,7 @@ void GameClearScene::SubUiDraw(void)
 
 		if (endFrame >= END_WAIT && (endFrame / 30) % 2 == 0)
 		{
-			DrawCenterString(App::SCREEN_SIZE_Y - 80, "Space / Bボタン でタイトルへ", TEXT_COLOR, Font::GetIns().GetFont(FontKinds::Default20));
+			KeyGuide::DrawGuideCenter(static_cast<float>(App::SCREEN_SIZE_X_HALF), App::SCREEN_SIZE_Y - 86.0f, "{Enter} でタイトルへ", TEXT_COLOR, Font::GetIns().GetFont(FontKinds::Default20), static_cast<int>(255 * rate));
 		}
 		SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 	}

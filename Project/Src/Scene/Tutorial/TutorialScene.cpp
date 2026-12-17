@@ -25,6 +25,7 @@
 
 #include "../../Object/Jazz/Jazz.h"
 #include "../../Object/MessageWindow/MessageWindow.h"
+#include "../../Object/KeyGuide/KeyGuide.h"
 #include "../../Object/Stage/StageTutrial/StageTutrial.h"
 
 #include "../../Object/Mannequin/Mannequin.h"
@@ -598,12 +599,13 @@ void TutorialScene::SubUiDraw(void)
 
 	// 課題の番号 / 戻り方
 	DrawFormatStringToHandle(WINDOW_X + 15, WINDOW_Y + 12, 0xffffff, smallFont, "%d / %d", step + 1, static_cast<int>(steps.size()));
-	DrawStringToHandle(WINDOW_X + 620, WINDOW_Y + 12, "Esc / START : やめる", 0xffffff, smallFont);
+	const std::string quit = "{End} やめる";
+	KeyGuide::DrawGuide(WINDOW_X + WINDOW_W - 20.0f - KeyGuide::GuideWidth(quit, smallFont), WINDOW_Y + 6.0f, quit, 0xffffff, smallFont);
 
-	// 課題の文章と操作の説明
+	// 課題の文章と操作の説明(説明の {Jump} などは、キーの絵になる)
 	const bool cleared = (phase == PHASE::Clear);
 	DrawCenterString(WINDOW_Y + 45, cleared ? "OK!" : current.text.c_str(), cleared ? 0xffff00 : 0xffffff, bigFont);
-	DrawCenterString(WINDOW_Y + 103, current.keyText.c_str(), 0x80d8ff, smallFont);
+	KeyGuide::DrawGuideCenter(static_cast<float>(App::SCREEN_SIZE_X_HALF), WINDOW_Y + 99.0f, current.keyText, 0x80d8ff, smallFont);
 
 	// 進み具合
 	constexpr int BAR_MARGIN = 30;
