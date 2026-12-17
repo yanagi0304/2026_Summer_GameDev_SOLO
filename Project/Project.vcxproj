@@ -155,6 +155,7 @@ $(ProjectDir)Lib\Enet;</AdditionalLibraryDirectories>
     <ClCompile Include="Src\Object\StaffRoll\StaffRollParams.cpp" />
     <ClCompile Include="Src\Object\StaffRoll\StaffRollPlayer.cpp" />
     <ClCompile Include="Src\Object\StaffRoll\StaffRollStage.cpp" />
+    <ClCompile Include="Src\Object\StaffRoll\DawnBackground.cpp" />
     <ClCompile Include="Src\Object\StaffRoll\TexturedCube.cpp" />
     <ClCompile Include="Src\Object\Jazz\State\PlayerSenkuState.cpp" />
     <ClCompile Include="Src\Object\Weapon\Shield\AutoShield.cpp" />
@@ -297,6 +298,7 @@ $(ProjectDir)Lib\Enet;</AdditionalLibraryDirectories>
     <ClInclude Include="Src\Object\StaffRoll\StaffRollParams.h" />
     <ClInclude Include="Src\Object\StaffRoll\StaffRollPlayer.h" />
     <ClInclude Include="Src\Object\StaffRoll\StaffRollStage.h" />
+    <ClInclude Include="Src\Object\StaffRoll\DawnBackground.h" />
     <ClInclude Include="Src\Object\StaffRoll\TexturedCube.h" />
     <ClInclude Include="resource1.h" />
     <ClInclude Include="Src\Object\Jazz\State\PlayerSenkuState.h" />

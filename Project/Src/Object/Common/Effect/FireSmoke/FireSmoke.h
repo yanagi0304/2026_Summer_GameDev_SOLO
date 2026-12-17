@@ -86,6 +86,9 @@ public:
 	// 調整値の参照
 	Param& GetParam(void) { return param; }
 
+	// ふんわりした丸いテクスチャを作る(edgePower: 大きいほどふちが薄い / noiseAmount: もくもくした模様の強さ)
+	static int MakeSoftTexture(int size, float edgePower, float noiseAmount, unsigned int noiseSeed);
+
 private:
 
 	// パーティクルの種類
@@ -109,9 +112,6 @@ private:
 
 	// パーティクルを出す
 	void Spawn(PARTICLE kind, const Emitter& emitter);
-
-	// パーティクルに使う、ふんわりした丸いテクスチャを作る
-	static int MakeSoftTexture(int size, float edgePower, float noiseAmount, unsigned int noiseSeed);
 
 	// min～max のランダムな値
 	float Rand(float min, float max);

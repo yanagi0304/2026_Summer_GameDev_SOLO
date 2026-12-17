@@ -6,6 +6,7 @@
 #include"../SceneBase.h"
 
 #include "../../Object/StaffRoll/StaffRollStage.h"
+#include "../../Object/StaffRoll/DawnBackground.h"
 
 // クリアした後のスタッフロール
 // 名前の1文字ずつがブロックになって下から上がってくる。キャラで乗ったり、下から叩いて割ったりして遊べる
@@ -46,6 +47,9 @@ private:
 
 	// 遊べるスタッフロール本体
 	StaffRollStage stage;
+
+	// 背景(戦いが終わった街の夜明け。流れが進むにつれて夜が明ける)
+	DawnBackground background;
 
 	// 最後に止まる文(なければ空)
 	std::string endText;

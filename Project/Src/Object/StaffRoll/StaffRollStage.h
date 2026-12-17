@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -56,6 +57,16 @@ public:
 	// 割ったブロックの数 / ブロックの総数
 	int GetBrokenCount(void)const { return brokenCount; }
 	int GetBlockCount(void)const { return static_cast<int>(blocks.size()); }
+
+	// 流し終わるまでの進み具合(0～1。最後の行が画面の上へ抜けたら1)
+	float GetProgress(void)const
+	{
+		const float total = viewHalfH - lastBottom;
+		return total > 0.0f ? (std::min)(1.0f, (std::max)(0.0f, scroll / total)) : 1.0f;
+	}
+
+	// 床の上面の、画面の上からの高さ(画面の高さに対する割合)
+	float GetFloorScreenRate(void)const { return viewHalfH > 0.0f ? 0.5f * (1.0f - floorY / viewHalfH) : 1.0f; }
 
 private:
 

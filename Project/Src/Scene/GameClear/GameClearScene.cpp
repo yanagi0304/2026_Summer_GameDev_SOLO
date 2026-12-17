@@ -27,7 +27,6 @@ namespace
 
 	// 色
 	constexpr unsigned int TEXT_COLOR = 0xffffff;
-	constexpr unsigned int BACK_COLOR = 0x061210;
 
 	// 割った数を出す位置
 	constexpr int COUNT_X = 30;
@@ -58,6 +57,9 @@ void GameClearScene::SubPostInit(void)
 {
 	// 文字テクスチャ・ブロック・キャラの準備(読み込みが終わってから行う)
 	stage.Init();
+
+	// 背景のビルは、床の上に立たせる
+	background.Init(App::SCREEN_SIZE_Y * stage.GetFloorScreenRate());
 }
 
 std::vector<StaffRollStage::Line> GameClearScene::LoadCredits(void)
@@ -102,6 +104,9 @@ void GameClearScene::SubPostUpdate(void)
 {
 	stage.Update();
 
+	// 流れの進み具合に合わせて、夜を明けさせる
+	background.Update(stage.GetProgress());
+
 	const bool finished = stage.IsFinished();
 	if (finished) { endFrame++; }
 
@@ -118,7 +123,8 @@ void GameClearScene::SubPostUpdate(void)
 
 void GameClearScene::SubUiDraw(void)
 {
-	DrawBox(0, 0, App::SCREEN_SIZE_X, App::SCREEN_SIZE_Y, BACK_COLOR, TRUE);
+	// 背景(夜明けの街)
+	background.Draw();
 
 	// ブロックとキャラ(3D)
 	stage.Draw();
@@ -145,4 +151,5 @@ void GameClearScene::SubUiDraw(void)
 void GameClearScene::SubPostRelease(void)
 {
 	stage.Release();
+	background.Release();
 }

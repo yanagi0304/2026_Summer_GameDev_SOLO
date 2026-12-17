@@ -21,7 +21,7 @@ namespace
 	const COLOR_U8 NAME_COLOR = { 255, 255, 255, 255 };
 
 	// 床の色
-	constexpr unsigned int FLOOR_COLOR = 0x1c3a34;
+	constexpr unsigned int FLOOR_COLOR = 0x16110f;
 
 	// 文字テクスチャに使うフォント
 	constexpr FontKinds ATLAS_FONT = FontKinds::Marumiya80;
