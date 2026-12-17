@@ -21,6 +21,12 @@ void Stage::Load(void)
 
 	AddCollider(new MeshCollider(COLLIDER_TAG::Stage));
 
+	// ビルのモデルは読み込み始めるだけにする(テクスチャが重く、読み終えるのを待つとロード画面が止まる)
+	buildingModel = MV1LoadModel("Data/Model/Stage/bilOnly.mv1");
+}
+
+void Stage::LoadAfterAsync(void)
+{
 	CreateBuildings();
 }
 
@@ -44,8 +50,6 @@ void Stage::SubRelease(void)
 
 void Stage::CreateBuildings(void)
 {
-	buildingModel = MV1LoadModel("Data/Model/Stage/bilOnly.mv1");
-
 	// 1つのモデルに並んだ建物を、1棟ずつに分ける
 	// (分けないと、切断面が無限に広がるので、1回の斬撃で全部の建物が切れる)
 	CutMesh whole;

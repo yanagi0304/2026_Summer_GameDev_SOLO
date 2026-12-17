@@ -107,6 +107,9 @@ void SceneBase::Init(void)
 	// スカイボックス初期化
 	if (skyBox != nullptr) { skyBox->Init(); }
 
+	// 非同期の読み込みが終わってからの読み込み(ここで増えたコライダーも登録する)
+	for (ActorBase* actor : actors) { LoadActorAfterAsync(actor); }
+
 	// シーンが所有するActorをすべて初期化する
 	for (ActorBase* actor : actors) { actor->Init(); }
 
@@ -324,6 +327,22 @@ void SceneBase::AddPostEffect(PostEffectBase* postEffect)
 	postEffects.emplace_back(postEffect);
 }
 
+void SceneBase::LoadActorAfterAsync(ActorBase* actor)
+{
+	const std::vector<ColliderBase*> before = actor->GetColliders();
+
+	actor->LoadAfterAsync();
+
+	// 新しく増えたコライダーだけを登録する
+	if (collision == nullptr) { return; }
+
+	std::vector<ColliderBase*> added;
+	for (ColliderBase* collider : actor->GetColliders()) {
+		if (std::find(before.begin(), before.end(), collider) == before.end()) { added.push_back(collider); }
+	}
+	if (!added.empty()) { collision->Add(added); }
+}
+
 void SceneBase::AddActor(ActorBase* newActor)
 {
 	// 安全処理
@@ -337,6 +356,9 @@ void SceneBase::AddActor(ActorBase* newActor)
 
 	// 読み込み以外で呼ばれたら
 	if(state == STATE::Initialized) {
+		// 非同期の読み込みはしていないので、すぐに続きの読み込みをする
+		LoadActorAfterAsync(newActor);
+
 		// Actor共通初期化
 		newActor->Init();
 

@@ -101,6 +101,10 @@ public:
 	// 影を落とす形を、シャドウマップへ描く(初期はモデルをそのまま描く。モデルがなければ何もしない)
 	virtual void DrawShadow(void);
 
+	// 非同期の読み込みが終わってから行う読み込み(Loadの後、Initの前にシーンが呼ぶ)
+	// Loadで読み込み始めたモデルの中身を使う処理は、ここで行う(Loadで使うと、読み込みが終わるまでその場で止まる)
+	virtual void LoadAfterAsync(void) {}
+
 	// ほかの物の影を受けるか(DXライブラリの影は、モデルの描画にしか正しく付かないので、初期はモデルを持つ時だけ)
 	virtual bool ReceivesShadow(void)const { return trans.model >= 0; }
 private:

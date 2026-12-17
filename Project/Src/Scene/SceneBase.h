@@ -185,6 +185,9 @@ private:
 	// アクター描画関数
 	void ActorsDraw(const std::vector<ActorBase*>& actors, ACTOR_DRAW_TYPE drawType);
 
+	// 非同期の読み込みが終わってからの読み込みをして、増えたコライダーを登録する
+	void LoadActorAfterAsync(ActorBase* actor);
+
 	// 影を落とす形を、シャドウマップへ描く
 	void ActorsDrawShadow(const std::vector<ActorBase*>& actors);
 

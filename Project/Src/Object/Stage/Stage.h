@@ -7,6 +7,9 @@ public:
     Stage(const std::string& parameterPath);
     ~Stage() = default;
 	void Load(void) override;
+
+	// ビルのモデルを読み終えてから、ビルを1棟ずつ作る
+	void LoadAfterAsync(void) override;
     void SubInit(void) override;
     void SubRelease(void) override;
 
