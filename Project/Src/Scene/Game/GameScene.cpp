@@ -156,6 +156,10 @@ void GameScene::SubPostInit(void)
 	Snd::GetIns().Play("BGM_GAME");
 
 	NavDebugInit();
+
+	// ボス戦の煙や火を出す場所を、ステージのビルから決めておく
+	bossAtmosphere.Init(ActorSerch<Stage>(actors));
+
 	//AddPostEffect(new FocusLinesPostEffect(1.5f, 18.0f, 100.0f));
 	
 }
@@ -163,6 +167,9 @@ void GameScene::SubPostInit(void)
 void GameScene::SubPostUpdate(void)
 {
 	UpdatePhase();
+
+	// ボス戦の煙や火・もや
+	bossAtmosphere.Update();
 
 	NavDebugUpdate();
 
@@ -228,6 +235,9 @@ void GameScene::UpdatePhase(void)
 		// ボス戦の曲に変える
 		Snd::GetIns().Stop("BGM_GAME");
 		Snd::GetIns().Play("BOSS_BGM");
+
+		// 街が燃え始める(煙や火・赤い空・もやが、少しずつ濃くなる)
+		bossAtmosphere.Start();
 		break;
 
 	case PHASE::Boss:
@@ -297,11 +307,26 @@ void GameScene::SubPreRelease(void)
 {
 	// 操作の禁止が、次のシーンに残らないようにする
 	Input::GetIns().SetPlayerLocked(false);
+
+	// もやの設定を元に戻す
+	bossAtmosphere.Release();
+}
+
+void GameScene::SubPreDraw(void)
+{
+	// ボス戦の赤い空(スカイボックスの上に重ねる)
+	bossAtmosphere.DrawSky();
 }
 
 void GameScene::SubPostDraw(void)
 {
 	NavDebugDraw();
+}
+
+void GameScene::SubAlphaDraw(void)
+{
+	// ボス戦の煙や火
+	bossAtmosphere.DrawEffect();
 }
 
 void GameScene::DrawObjective(void)const

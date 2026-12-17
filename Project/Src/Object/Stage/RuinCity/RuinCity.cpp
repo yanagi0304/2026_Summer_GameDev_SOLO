@@ -72,26 +72,6 @@ namespace
 	float Mix(float a, float b, float t) { return a + (b - a) * t; }
 
 	unsigned char ToByte(float v) { return static_cast<unsigned char>(Saturate(v) * 255.0f + 0.5f); }
-
-	// 格子の点ごとの、0～1 の乱数
-	float Hash(int x, int y, unsigned int seed)
-	{
-		unsigned int h = static_cast<unsigned int>(x) * 374761393u + static_cast<unsigned int>(y) * 668265263u + seed * 2246822519u;
-		h = (h ^ (h >> 13)) * 1274126177u;
-		return static_cast<float>((h ^ (h >> 16)) & 0xffffu) / 65535.0f;
-	}
-
-	// なめらかにつながる、0～1 のノイズ
-	float ValueNoise(float x, float y, unsigned int seed)
-	{
-		const int ix = static_cast<int>(std::floor(x));
-		const int iy = static_cast<int>(std::floor(y));
-		const float fx = SmoothStep(0.0f, 1.0f, x - ix);
-		const float fy = SmoothStep(0.0f, 1.0f, y - iy);
-		const float a = Mix(Hash(ix, iy, seed), Hash(ix + 1, iy, seed), fx);
-		const float b = Mix(Hash(ix, iy + 1, seed), Hash(ix + 1, iy + 1, seed), fx);
-		return Mix(a, b, fy);
-	}
 }
 
 RuinCity::RuinCity(const Param& param) :
@@ -105,16 +85,12 @@ RuinCity::RuinCity(const Param& param) :
 	buildingPos(DEFAULT_BUILDING_POS),
 	textures(),
 	pieces(),
-	emitters(),
-	particles(),
-	smokeTexture(-1),
-	glowTexture(-1),
+	fireSmoke(param.particle),
 	cityCenter(),
 	cityRadius(1.0f),
 	groundY(0.0f),
 	averageHeight(1.0f),
-	cameraAngle(0.0f),
-	time(0.0f)
+	cameraAngle(0.0f)
 {
 }
 
@@ -135,8 +111,7 @@ void RuinCity::Init(void)
 {
 	random.seed(param.seed);
 	pieces.clear();
-	emitters.clear();
-	particles.clear();
+	fireSmoke.ClearEmitters();
 
 	// 床
 	if (floorModel != -1) {
@@ -197,12 +172,10 @@ void RuinCity::Init(void)
 	// 色を付けて、描画データを作る(火の位置が決まってから)
 	for (Piece& piece : pieces) { BakePiece(piece); }
 
-	// テクスチャ(煙はもくもくした形、光はまるい形)
-	if (smokeTexture == -1) { smokeTexture = MakeSoftTexture(128, 1.4f, 0.75f, 7u); }
-	if (glowTexture == -1) { glowTexture = MakeSoftTexture(64, 2.2f, 0.0f, 3u); }
+	// 煙や火の準備(大きさは、ビルの平均の高さを基準にする)
+	fireSmoke.Init(averageHeight, param.seed);
 
 	cameraAngle = param.cameraStartAngle;
-	time = 0.0f;
 
 	// 始めから煙が立ちのぼっているように、先に進めておく
 	const int prewarm = static_cast<int>(PREWARM_TIME / FRAME_TIME);
@@ -293,14 +266,7 @@ void RuinCity::Ruin(CutMesh building)
 	// 煙と火(折れ口・屋上の真ん中から出す)
 	const bool fire = Rand(0.0f, 1.0f) < param.fireRate;
 	const bool smoke = fire || Rand(0.0f, 1.0f) < param.smokeRate;
-	if (smoke) {
-		Emitter emitter;
-		emitter.pos = Vector3(center.x, topY, center.z);
-		emitter.radius = halfSize * 0.5f;
-		emitter.fire = fire;
-		emitter.power = Rand(0.6f, 1.3f);
-		emitters.push_back(emitter);
-	}
+	if (smoke) { fireSmoke.AddEmitter(Vector3(center.x, topY, center.z), halfSize * 0.5f, fire, Rand(0.6f, 1.3f)); }
 }
 
 void RuinCity::Topple(CutMesh top, float ground, float baseY, float height)
@@ -432,7 +398,7 @@ void RuinCity::BakePiece(Piece& piece)
 		Vector3 color = (isCap[i] ? CAP_COLOR : WALL_COLOR) * (light * (isCap[i] ? 1.0f : soot));
 
 		// 近くの火に照らされる
-		for (const Emitter& emitter : emitters) {
+		for (const FireSmoke::Emitter& emitter : fireSmoke.GetEmitters()) {
 			if (!emitter.fire) { continue; }
 			const float d = (src.pos - emitter.pos).Length() / lightRange;
 			if (d >= 1.0f) { continue; }
@@ -471,95 +437,10 @@ void RuinCity::BakePiece(Piece& piece)
 
 void RuinCity::Update(void)
 {
-	time += FRAME_TIME;
 	cameraAngle += param.cameraTurnSpeed * FRAME_TIME;
 
-	// 出す
-	for (Emitter& emitter : emitters) {
-		emitter.smokeAcc += param.smokeSpawnPerSec * emitter.power * FRAME_TIME;
-		while (emitter.smokeAcc >= 1.0f) { emitter.smokeAcc -= 1.0f; Spawn(PARTICLE::Smoke, emitter); }
-
-		if (!emitter.fire) { continue; }
-
-		emitter.fireAcc += param.fireSpawnPerSec * emitter.power * FRAME_TIME;
-		while (emitter.fireAcc >= 1.0f) { emitter.fireAcc -= 1.0f; Spawn(PARTICLE::Fire, emitter); }
-
-		emitter.emberAcc += param.emberSpawnPerSec * emitter.power * FRAME_TIME;
-		while (emitter.emberAcc >= 1.0f) { emitter.emberAcc -= 1.0f; Spawn(PARTICLE::Ember, emitter); }
-	}
-
-	// 動かす(寿命が来たものは、最後のものと入れ替えて消す)
-	const float h = averageHeight;
-	for (size_t i = 0; i < particles.size();) {
-		Particle& p = particles[i];
-		p.life -= FRAME_TIME;
-		if (p.life <= 0.0f) {
-			p = particles.back();
-			particles.pop_back();
-			continue;
-		}
-
-		p.pos += p.vel * FRAME_TIME;
-		p.size = (std::max)(0.0f, p.size + p.grow * FRAME_TIME);
-		p.angle += p.spin * FRAME_TIME;
-
-		if (p.kind == PARTICLE::Smoke) {
-			// 上がるほど、ゆっくりになる
-			p.vel.y *= 0.998f;
-		}
-		else if (p.kind == PARTICLE::Ember) {
-			// ふらふら揺れながら上がる
-			p.pos.x += std::sin(time * 2.7f + p.seed) * h * 0.02f * FRAME_TIME;
-			p.pos.z += std::cos(time * 2.1f + p.seed) * h * 0.02f * FRAME_TIME;
-		}
-		i++;
-	}
-}
-
-void RuinCity::Spawn(PARTICLE kind, const Emitter& emitter)
-{
-	if (static_cast<int>(particles.size()) >= param.particleMax) { return; }
-
-	const float h = averageHeight;
-	const Vector3 wind(param.windX * h, 0.0f, param.windZ * h);
-
-	Particle p;
-	p.kind = kind;
-	p.seed = Rand(0.0f, 100.0f);
-	p.angle = Rand(0.0f, DX_TWO_PI_F);
-
-	// 出る場所の円の中のどこか
-	const float angle = Rand(0.0f, DX_TWO_PI_F);
-	const float r = emitter.radius * std::sqrt(Rand(0.0f, 1.0f));
-	p.pos = emitter.pos + Vector3(std::cos(angle) * r, 0.0f, std::sin(angle) * r);
-
-	switch (kind) {
-	case PARTICLE::Smoke:
-		p.size = param.smokeSizeStart * h * Rand(0.7f, 1.3f) * emitter.power;
-		p.grow = param.smokeSizeGrow * h * Rand(0.7f, 1.3f);
-		p.vel = wind + Vector3(Rand(-0.01f, 0.01f) * h, param.smokeRiseSpeed * h * Rand(0.7f, 1.2f), Rand(-0.01f, 0.01f) * h);
-		p.life = Rand(param.smokeLifeMin, param.smokeLifeMax);
-		p.spin = Rand(-0.25f, 0.25f);
-		p.warm = emitter.fire ? 1.0f : 0.0f;
-		break;
-
-	case PARTICLE::Fire:
-		p.size = param.fireSize * h * Rand(0.6f, 1.4f) * emitter.power;
-		p.life = Rand(param.fireLifeMin, param.fireLifeMax);
-		p.grow = -p.size * 0.6f / p.life;
-		p.vel = wind * 0.3f + Vector3(0.0f, param.fireRiseSpeed * h * Rand(0.7f, 1.3f), 0.0f);
-		p.spin = Rand(-1.0f, 1.0f);
-		break;
-
-	case PARTICLE::Ember:
-		p.size = param.emberSize * h * Rand(0.6f, 1.4f);
-		p.vel = wind * 1.2f + Vector3(Rand(-0.03f, 0.03f) * h, param.emberRiseSpeed * h * Rand(0.6f, 1.4f), Rand(-0.03f, 0.03f) * h);
-		p.life = Rand(param.emberLifeMin, param.emberLifeMax);
-		break;
-	}
-
-	p.maxLife = p.life;
-	particles.push_back(p);
+	// 煙や火を動かす
+	fireSmoke.Update(FRAME_TIME);
 }
 
 void RuinCity::Draw(void)
@@ -597,7 +478,7 @@ void RuinCity::Draw(void)
 	DrawGround();
 	if (floorModel != -1) { MV1DrawModel(floorModel); }
 	DrawPieces();
-	DrawParticles();
+	fireSmoke.Draw();
 
 	// 元に戻す
 	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
@@ -669,111 +550,14 @@ void RuinCity::DrawPieces(void) const
 	}
 }
 
-void RuinCity::DrawParticles(void)
-{
-	if (smokeTexture == -1 || glowTexture == -1) { return; }
-
-	const Vector3 cameraPos(GetCameraPosition());
-
-	// 煙(重なりが正しく見えるよう、遠いものから描く)
-	std::vector<const Particle*> smoke;
-	for (const Particle& p : particles) {
-		if (p.kind == PARTICLE::Smoke) { smoke.push_back(&p); }
-	}
-	std::sort(smoke.begin(), smoke.end(), [&](const Particle* a, const Particle* b) {
-		return (a->pos - cameraPos).LengthSq() > (b->pos - cameraPos).LengthSq();
-	});
-
-	SetWriteZBuffer3D(FALSE);
-
-	for (const Particle* p : smoke) {
-		const float t = 1.0f - p->life / p->maxLife;
-		const float fade = SmoothStep(0.0f, 0.1f, t) * (1.0f - SmoothStep(0.5f, 1.0f, t));
-
-		// 根元は火に照らされて赤い。上がるほど黒っぽい灰色
-		const float glow = p->warm * (1.0f - SmoothStep(0.0f, 0.3f, t));
-		SetDrawBright(
-			static_cast<int>(Mix(78.0f, 185.0f, glow)),
-			static_cast<int>(Mix(68.0f, 90.0f, glow)),
-			static_cast<int>(Mix(62.0f, 40.0f, glow)));
-		SetDrawBlendMode(DX_BLENDMODE_ALPHA, static_cast<int>(255.0f * param.smokeAlpha * fade));
-		DrawBillboard3D(p->pos.ToVECTOR(), 0.5f, 0.5f, p->size, p->angle, smokeTexture, TRUE);
-	}
-
-	// 火と火の粉(色を足して光らせる)
-	for (const Particle& p : particles) {
-		if (p.kind == PARTICLE::Smoke) { continue; }
-
-		const float t = 1.0f - p.life / p.maxLife;
-		float power = 0.0f;
-		if (p.kind == PARTICLE::Fire) {
-			// 黄色から赤へ変わりながら消える
-			power = (1.0f - t) * 0.85f;
-			SetDrawBright(255, static_cast<int>(Mix(200.0f, 70.0f, t)), static_cast<int>(Mix(90.0f, 20.0f, t)));
-		}
-		else {
-			// ちかちか光る
-			power = (1.0f - t) * (0.6f + 0.4f * std::sin(time * 11.0f + p.seed));
-			SetDrawBright(255, 150, 60);
-		}
-
-		SetDrawBlendMode(DX_BLENDMODE_ADD, static_cast<int>(255.0f * Saturate(power)));
-		DrawBillboard3D(p.pos.ToVECTOR(), 0.5f, 0.5f, p.size, p.angle, glowTexture, TRUE);
-	}
-
-	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
-	SetDrawBright(255, 255, 255);
-	SetWriteZBuffer3D(TRUE);
-}
-
 void RuinCity::Release(void)
 {
 	pieces.clear();
-	emitters.clear();
-	particles.clear();
 	textures.clear();
-
-	if (smokeTexture != -1) { DeleteGraph(smokeTexture); smokeTexture = -1; }
-	if (glowTexture != -1) { DeleteGraph(glowTexture); glowTexture = -1; }
+	fireSmoke.Release();
 
 	if (floorModel != -1) { MV1DeleteModel(floorModel); floorModel = -1; }
 	if (buildingModel != -1) { MV1DeleteModel(buildingModel); buildingModel = -1; }
-}
-
-int RuinCity::MakeSoftTexture(int size, float edgePower, float noiseAmount, unsigned int noiseSeed)
-{
-	const int soft = MakeARGB8ColorSoftImage(size, size);
-	if (soft == -1) { return -1; }
-
-	const float half = size * 0.5f;
-	const float noiseScale = 128.0f / size;
-	for (int y = 0; y < size; y++) {
-		for (int x = 0; x < size; x++) {
-			const float dx = (x + 0.5f - half) / half;
-			const float dy = (y + 0.5f - half) / half;
-			const float d = std::sqrt(dx * dx + dy * dy);
-
-			// 真ん中ほど濃い、まるい形
-			float alpha = std::pow(Saturate(1.0f - d), edgePower);
-
-			// もくもくした模様を重ねる
-			if (noiseAmount > 0.0f) {
-				const float nx = x * noiseScale;
-				const float ny = y * noiseScale;
-				const float n =
-					ValueNoise(nx / 20.0f, ny / 20.0f, noiseSeed) * 0.55f +
-					ValueNoise(nx / 9.0f, ny / 9.0f, noiseSeed + 1u) * 0.3f +
-					ValueNoise(nx / 4.0f, ny / 4.0f, noiseSeed + 2u) * 0.15f;
-				alpha *= Mix(1.0f, n * 1.8f, noiseAmount);
-			}
-
-			DrawPixelSoftImage(soft, x, y, 255, 255, 255, static_cast<int>(Saturate(alpha) * 255.0f));
-		}
-	}
-
-	const int graph = CreateGraphFromSoftImage(soft);
-	DeleteSoftImage(soft);
-	return graph;
 }
 
 float RuinCity::Rand(float min, float max)

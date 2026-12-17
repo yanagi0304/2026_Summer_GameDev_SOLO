@@ -13,6 +13,7 @@
 #include "../../Object/Enemy/Navigation/AStar.h"
 #include "../../Object/Enemy/Navigation/NavManager.h"
 #include "../../Object/Enemy/EnemyManager.h"
+#include "../../Object/Stage/BossAtmosphere/BossAtmosphere.h"
 
 class Jazz;
 class MessageWindow;
@@ -36,8 +37,14 @@ private:
 	// 更新
 	void SubPostUpdate(void)override;
 
+	// 描画(ステージなどを描く前)
+	void SubPreDraw(void)override;
+
 	// 描画(メイン処理の後)
 	void SubPostDraw(void)override;
+
+	// 半透明の描画
+	void SubAlphaDraw(void)override;
 
 	// UI描画
 	void SubUiDraw(void)override;
@@ -85,6 +92,9 @@ private:
 
 	// 次の画面へ移り始めたか
 	bool isLeaving = false;
+
+	// ボス戦の時だけ出す、燃える街の煙・火と、赤い空・もや
+	BossAtmosphere bossAtmosphere;
 
 	// 敵の残りトリオンの表示
 	void DrawEnemyTrion(void)const;

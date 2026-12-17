@@ -6,6 +6,7 @@
 #include "../../../Common/Vector3.h"
 
 #include "../../Common/MeshSlicer/CutMesh.h"
+#include "../../Common/Effect/FireSmoke/FireSmoke.h"
 
 // タイトル画面の奥に見せる、戦いで荒れ果てた街
 // ・ステージと同じ床とビルのモデルを読み、ビルを斜めに切って壊す(折れた上の方は、がれきとして倒す)
@@ -47,35 +48,8 @@ public:
 		float smokeRate = 0.6f;
 		float fireRate = 0.4f;
 
-		// 煙(大きさ・上がる速さ・広がる速さは、ビルの平均の高さに対する割合)
-		float smokeSpawnPerSec = 1.4f;
-		float smokeSizeStart = 0.2f;
-		float smokeSizeGrow = 0.11f;
-		float smokeRiseSpeed = 0.1f;
-		float smokeLifeMin = 8.0f;
-		float smokeLifeMax = 13.0f;
-		float smokeAlpha = 0.8f;
-
-		// 火
-		float fireSpawnPerSec = 10.0f;
-		float fireSize = 0.12f;
-		float fireRiseSpeed = 0.12f;
-		float fireLifeMin = 0.5f;
-		float fireLifeMax = 1.0f;
-
-		// 火の粉
-		float emberSpawnPerSec = 2.5f;
-		float emberSize = 0.008f;
-		float emberRiseSpeed = 0.07f;
-		float emberLifeMin = 2.5f;
-		float emberLifeMax = 5.0f;
-
-		// 風(煙が流れる向きと速さ。ビルの平均の高さに対する割合/秒)
-		float windX = 0.035f;
-		float windZ = 0.012f;
-
-		// パーティクルの最大数
-		int particleMax = 2000;
+		// 煙・火・火の粉(大きさや速さは、ビルの平均の高さに対する割合)
+		FireSmoke::Param particle;
 
 		// 火が建物を照らす範囲(ビルの平均の高さに対する割合)
 		float fireLightRange = 0.9f;
@@ -151,39 +125,6 @@ private:
 		std::vector<Batch> batches;
 	};
 
-	// パーティクルの種類
-	enum class PARTICLE { Smoke, Fire, Ember };
-
-	struct Particle
-	{
-		PARTICLE kind = PARTICLE::Smoke;
-		Vector3 pos;
-		Vector3 vel;
-		float size = 0.0f;
-		float grow = 0.0f;
-		float life = 0.0f;
-		float maxLife = 1.0f;
-		float angle = 0.0f;
-		float spin = 0.0f;
-		float seed = 0.0f;
-		// 火に照らされている度合い(煙の根元を赤くする)
-		float warm = 0.0f;
-	};
-
-	// 煙や火が出る場所
-	struct Emitter
-	{
-		Vector3 pos;
-		// 出る場所の広がり(半径)
-		float radius = 0.0f;
-		bool fire = false;
-		// 出る量の倍率
-		float power = 1.0f;
-		float smokeAcc = 0.0f;
-		float fireAcc = 0.0f;
-		float emberAcc = 0.0f;
-	};
-
 	// 1棟のビルを壊して、残りとがれきを pieces に足す
 	void Ruin(CutMesh building);
 
@@ -196,12 +137,6 @@ private:
 	// 形の色(光・すす・火の照り返し)を決めて、描画データを作る
 	void BakePiece(Piece& piece);
 
-	// パーティクルを出す
-	void Spawn(PARTICLE kind, const Emitter& emitter);
-
-	// パーティクルに使う、ふんわりした丸いテクスチャを作る
-	static int MakeSoftTexture(int size, float edgePower, float noiseAmount, unsigned int noiseSeed);
-
 	// 空の色(上から下へのグラデーション)を描く
 	void DrawSky(void) const;
 
@@ -210,9 +145,6 @@ private:
 
 	// 形を描く
 	void DrawPieces(void) const;
-
-	// パーティクルを描く
-	void DrawParticles(void);
 
 	// min～max のランダムな値
 	float Rand(float min, float max);
@@ -241,15 +173,8 @@ private:
 	// 描く形
 	std::vector<Piece> pieces;
 
-	// 煙や火が出る場所
-	std::vector<Emitter> emitters;
-
-	// パーティクル
-	std::vector<Particle> particles;
-
-	// テクスチャ(煙 / 光)
-	int smokeTexture;
-	int glowTexture;
+	// 煙・火・火の粉
+	FireSmoke fireSmoke;
 
 	// 街の中心と半径、地面の高さ、ビルの平均の高さ
 	Vector3 cityCenter;
@@ -257,7 +182,6 @@ private:
 	float groundY;
 	float averageHeight;
 
-	// カメラの向き(度)と、経過時間(秒)
+	// カメラの向き(度)
 	float cameraAngle;
-	float time;
 };

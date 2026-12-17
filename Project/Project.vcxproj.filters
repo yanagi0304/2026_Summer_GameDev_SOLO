@@ -84,6 +84,8 @@
     <ClCompile Include="Src\Object\Stage\StageTutrial\StageTutrial.cpp" />
     <ClCompile Include="Src\Object\Stage\Building\Building.cpp" />
     <ClCompile Include="Src\Object\Stage\RuinCity\RuinCity.cpp" />
+    <ClCompile Include="Src\Object\Stage\BossAtmosphere\BossAtmosphere.cpp" />
+    <ClCompile Include="Src\Object\Common\Effect\FireSmoke\FireSmoke.cpp" />
     <ClCompile Include="Src\Object\Common\MeshSlicer\CutMesh.cpp" />
     <ClCompile Include="Src\Object\Common\MeshSlicer\MeshCutter.cpp" />
     <ClCompile Include="Src\Object\Common\CuttableActor\CuttableActor.cpp" />
@@ -245,6 +247,8 @@
     <ClInclude Include="Src\Object\Stage\StageTutrial\StageTutrial.h" />
     <ClInclude Include="Src\Object\Stage\Building\Building.h" />
     <ClInclude Include="Src\Object\Stage\RuinCity\RuinCity.h" />
+    <ClInclude Include="Src\Object\Stage\BossAtmosphere\BossAtmosphere.h" />
+    <ClInclude Include="Src\Object\Common\Effect\FireSmoke\FireSmoke.h" />
     <ClInclude Include="Src\Object\Common\MeshSlicer\CutMesh.h" />
     <ClInclude Include="Src\Object\Common\MeshSlicer\MeshCutter.h" />
     <ClInclude Include="Src\Object\Common\CuttableActor\CuttableActor.h" />
