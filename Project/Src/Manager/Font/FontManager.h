@@ -107,8 +107,8 @@ private:
 		"KKM-アナログテレビフォントv2",	// HitUi32
 		"KKM-アナログテレビフォントv2",	// HitUi64
 
-		"DelaSukoGothicOne",	// DelasukoGothic45
-		"DelaSukoGothicOne",	// DelasukoGothic64
+		"DelaSuko Gothic One",	// DelasukoGothic45
+		"DelaSuko Gothic One",	// DelasukoGothic64
 	};
 
 	// フォントの太さテーブル
