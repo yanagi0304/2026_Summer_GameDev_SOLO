@@ -8,6 +8,7 @@
 
 #include "../../Object/Common/Shader/HologramImageShader.h"
 #include "../../Object/Common/Shader/HologramShader.h"
+#include "../../Object/Common/Shader/GlitchImageShader.h"
 
 #include "../../Object/Common/Transform/Transform.h"
 
@@ -109,6 +110,9 @@ private:
 	// ホログラムシェーダー
 	HologramImageShader hologramImageShader;
 	HologramShader hologramShader;
+
+	// タイトルロゴにかけるノイズのシェーダー
+	GlitchImageShader logoShader;
 
 	// モデル情報
 	Transform trans;

@@ -320,6 +320,12 @@ private:
 			"RadarPS"
 		},
 
+		// グリッチノイズ(画像)
+		{
+			PIXEL_SHADER_TYPE::GlitchImage,
+			"GlitchImagePS"
+		},
+
 		#pragma endregion
 
 	};

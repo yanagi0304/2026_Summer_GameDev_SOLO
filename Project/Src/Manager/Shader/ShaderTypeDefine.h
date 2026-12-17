@@ -110,6 +110,9 @@ enum class PIXEL_SHADER_TYPE
     // レーダー
     Radar,
 
+    // グリッチノイズ(画像)
+    GlitchImage,
+
 #pragma endregion
 
 };

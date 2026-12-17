@@ -131,6 +131,7 @@ void TitleScene::SubPostInit(void)
 {
 	// シェーダーの初期化
 	hologramShader.Init();
+	logoShader.Init();
 
 	// 待機アニメーションをループ再生
 	anime = new AnimationController(trans.model);
@@ -175,6 +176,7 @@ void TitleScene::SubPostUpdate(void)
 
 	// シェーダーの更新
 	hologramShader.Update();
+	logoShader.Update();
 
 }
 
@@ -183,8 +185,8 @@ void TitleScene::SubUiDraw(void)
 
 	// 背景画像の描画
 	background.Draw();
-	// タイトルロゴの描画
-	titleLogo.DrawRota();
+	// タイトルロゴの描画(ノイズをかける)
+	logoShader.DrawRota(titleLogo.pos.x, titleLogo.pos.y, titleLogo.scale, titleLogo.rotate, titleLogo.handle);
 	// 選択ボタンの描画
 	GameStart.DrawRota(select == SELECT::GameStart);
 	FreeMode.DrawRota(select == SELECT::FreeMode);
@@ -224,4 +226,5 @@ void TitleScene::SubPostRelease(void)
 
 	// シェーダーの解放
 	hologramShader.Release();
+	logoShader.Release();
 }
