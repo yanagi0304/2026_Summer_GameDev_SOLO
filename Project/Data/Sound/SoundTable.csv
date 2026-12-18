@@ -1,2 +1,4 @@
 BGM_GAME,Data/Sound/BGM/BGM_intro_loop.wav,Game,BGM,0.5,True,1
 BOSS_BGM,Data/Sound/BGM/BossBGM.wav,Game,BGM,0.5,True,1
+CREDIT_BGM_1,Data/Sound/BGM/BGM_intro_loop.wav	,GameClear,BGM,0.5,False,1
+CREDIT_BGM_2,Data/Sound/BGM/BossBGM.wav,GameClear,BGM,0.5,True,1

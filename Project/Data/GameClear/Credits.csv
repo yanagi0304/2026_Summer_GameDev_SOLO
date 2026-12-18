@@ -5,24 +5,30 @@
 # (　)の所は、自分の名前などに書き換えてください,
 Title,STAFF
 Space,
-Role,企画・プログラム
-Name,
+Role,PRODUCERS
+Name,IBUKI　YANAGI
 Space,
-Role,キャラクター・モデル
-Name,
+Role,Character・Model
+Name,IBUKI　YANAGI
 Space,
-Role,グラフィック
-Name,
+Role,DIRECTOR
+Name,IBUKI　YANAGI
 Space,
-Role,音楽
-Name,
+Role,PLANNING
+Name,IBUKI　YANAGI
 Space,
-Role,使用ライブラリ
+Role,PROGRAMMING
+Name,IBUKI　YANAGI
+Space,
+Role,SOUND
+Name,REN　MAKITA
+Name,TEPPEI　KITAGAWA　
+Space,
+Role,LIBRARIES
 Name,DXライブラリ
 Name,ENet
-,
 Space,
-Role,使用フォント
+Role,FONT
 Name,x12y12pxMaruMinya
 Name,x10y12pxDonguriDuel
 Name,DelaSukoGothicOne
