@@ -25,6 +25,10 @@ namespace
 	constexpr int END_WAIT = 60;
 	constexpr int END_FADE = 60;
 
+	// BGM(1曲目はループしないで流し、終わったら2曲目をループで流す)
+	constexpr const char* BGM_FIRST = "CREDIT_BGM_1";
+	constexpr const char* BGM_SECOND = "CREDIT_BGM_2";
+
 	// 色
 	constexpr unsigned int TEXT_COLOR = 0xffffff;
 
@@ -60,6 +64,10 @@ void GameClearScene::SubPostInit(void)
 
 	// 背景のビルは、床の上に立たせる
 	background.Init(App::SCREEN_SIZE_Y * stage.GetFloorScreenRate());
+
+	// BGM(1曲目)
+	Snd::GetIns().Play(BGM_FIRST);
+	isSecondBgm = false;
 }
 
 std::vector<StaffRollStage::Line> GameClearScene::LoadCredits(void)
@@ -106,6 +114,13 @@ void GameClearScene::SubPostUpdate(void)
 
 	// 流れの進み具合に合わせて、夜を明けさせる
 	background.Update(stage.GetProgress());
+
+	// 1曲目が終わったら、2曲目につなぐ
+	if (!isSecondBgm && !Snd::GetIns().IsPlaying(BGM_FIRST))
+	{
+		isSecondBgm = true;
+		Snd::GetIns().Play(BGM_SECOND);
+	}
 
 	const bool finished = stage.IsFinished();
 	if (finished) { endFrame++; }

@@ -59,4 +59,7 @@ private:
 
 	// タイトルへ戻り始めたか
 	bool isLeaving = false;
+
+	// BGMを2曲目に切り替えたか
+	bool isSecondBgm = false;
 };

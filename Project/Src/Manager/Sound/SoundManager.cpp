@@ -190,6 +190,17 @@ void SoundManager::Stop(const std::string& id)
 	}
 }
 
+bool SoundManager::IsPlaying(const std::string& id)
+{
+	// “Ç‚İ‚Ü‚ê‚Ä‚¢‚È‚¯‚ê‚Î–Â‚Á‚Ä‚¢‚È‚¢
+	if (!sounds.contains(id)) { return false; }
+
+	for (SoundData& info : sounds.at(id)) {
+		if (info.play()) { return true; }
+	}
+	return false;
+}
+
 void SoundManager::AllStop(void)
 {
 	// ”z—ñ‚ğ’Tõ‚·‚é

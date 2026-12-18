@@ -61,6 +61,12 @@ public:
 	void Stop(const std::string& id);
 
 	/// <summary>
+	/// 指定したサウンドが再生中か(1つでも鳴っていれば true)
+	/// </summary>
+	/// <param name="id">音声ID</param>
+	bool IsPlaying(const std::string& id);
+
+	/// <summary>
 	/// 再生中のサウンドをすべて停止
 	/// </summary>
 	void AllStop(void);
