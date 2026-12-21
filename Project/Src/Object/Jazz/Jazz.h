@@ -10,6 +10,7 @@
 #include "../Common/AnimationController/CharacterAnimeTypeDefine.h"
 
 #include "../Weapon/TriggerTypeDefine.h"
+#include "../Weapon/TriggerLoadout.h"
 #include "../Weapon/LockOn/LockOnSystem.h"
 
 class BailOut;
@@ -44,6 +45,9 @@ public:
 	void OnCollision(COLLIDER_TAG ownTag, const ColliderBase& other, const CollisionResult& result)override;
 
 	ACTOR_DRAW_TYPE DefaultDrawType(void)const override { return ACTOR_DRAW_TYPE::Alpha; }
+
+	// トリガー構成を変える(設定しなければ初期構成)。シーンに追加する前に呼ぶ
+	void SetLoadout(const TriggerLoadout& value) { loadout = value; }
 
 	// ロックオンできる対象の一覧を作る関数を設定する
 	void SetLockCandidateSource(const LockOnSystem::CollectFunc& collect) { lockOn.SetCandidateSource(collect); }
@@ -168,6 +172,15 @@ private:
 	void SubUpdate(void)override;
 	void SubRelease(void)override;
 
+	// トリガーを1つ作る(side: メインとサブのどちらに入れるか)
+	WeaponBase* CreateTrigger(TriggerType type, TriggerLoadout::SIDE side);
+
+	// トリガーを作ってスロットに入れる(同じ種類がもう入っていれば、それを使い回す)
+	void AddTrigger(WeaponSlot& slot, TriggerType type, TriggerLoadout::SIDE side);
+
+	// メイン武器に合った待機アニメーションを再生する(メインが空なら、素手の待機)
+	void PlayIdleAnime(void);
+
 	// グラスホッパーで打ち上げられたときの状態遷移
 	void OnGrasshopperLaunch(bool isStraightUp);
 
@@ -201,6 +214,9 @@ private:
 	void AimRotate(void);
 
 private:
+
+	// トリガー構成
+	TriggerLoadout loadout;
 
 	//所持トリガーの表示
 	TriggerUI* trigger;

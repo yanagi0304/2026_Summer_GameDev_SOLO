@@ -146,7 +146,9 @@ void Grasshopper::SubInit(void)
 
 void Grasshopper::SubUpdate(void)
 {
-	if (userControl_ && Input::GetIns().GetInfo(KEY_TYPE::PlayerMain).down)
+	// メイン(右手)とサブ(左手)で、使うボタンが違う
+	const KEY_TYPE key = GetHand() == HAND::Left ? KEY_TYPE::PlayerSub : KEY_TYPE::PlayerMain;
+	if (userControl_ && Input::GetIns().GetInfo(key).down)
 	{
 		Create();
 	}

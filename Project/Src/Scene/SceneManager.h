@@ -48,7 +48,7 @@ public:
 	{
 		Title,
 		Game,
-		Free,
+		TriggerSet,
 		Tutorial,
 		GameClear,
 		GameOver,

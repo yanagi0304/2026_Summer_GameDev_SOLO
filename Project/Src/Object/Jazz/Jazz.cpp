@@ -173,65 +173,22 @@ void Jazz::Load(void)
 
 #pragma region 武器の生成
 
-	//メイントリガー
+	// 構成どおりに作り、UIにも同じ順番で並べる
+	for (const TriggerType type : loadout.GetList(TriggerLoadout::SIDE::Main))
+	{
+		AddTrigger(mainSlot, type, TriggerLoadout::SIDE::Main);
+		trigger->AddMain(type);
+	}
+	for (const TriggerType type : loadout.GetList(TriggerLoadout::SIDE::Sub))
+	{
+		AddTrigger(subSlot, type, TriggerLoadout::SIDE::Sub);
+		trigger->AddSub(type);
+	}
 
-	// 武器がトリオンを消費するときに呼ぶ関数
-	const auto decreaseTrion = [this](float value) { DecreaseTrion(value); };
-
-	// 「弧月」生成
-	mainSlot.set.emplace(TriggerType::KOGETSU, new Kogetsu(trans, -1, decreaseTrion));
-	// Jazzクラスの下位クラスとして登録する
-	AddChildActor(mainSlot.set.at(TriggerType::KOGETSU));
-
-	// 「アステロイド」生成
-	mainSlot.set.emplace(TriggerType::ASTEROID, new ShooterManager(
-		trans,
-		ShooterConfig::MakeAsteroid(),
-		[&]() { if (static_cast<STATE>(GetState()) == STATE::Idle) { AnimePlay(mainSlot.set.at(mainSlot.currentID)->GetIdleAnimeID()); } },
-		decreaseTrion));
-	// Jazzクラスの下位クラスとして登録する
-	AddChildActor(mainSlot.set.at(TriggerType::ASTEROID));
-
-	// 「シールド」生成
-	mainSlot.set.emplace(TriggerType::SHIELD, new AutoShield(trans, decreaseTrion));
-	// Jazzクラスの下位クラスとして登録する
-	AddChildActor(mainSlot.set.at(TriggerType::SHIELD));
-
-	// 「グラスホッパー」生成
-	mainSlot.set.emplace(TriggerType::GRASS_HOPPER, new Grasshopper(
-		trans,
-		[&](bool isStraightUp) { OnGrasshopperLaunch(isStraightUp); },
-		decreaseTrion));
-	// Jazzクラスの下位クラスとして登録する
-	AddChildActor(mainSlot.set.at(TriggerType::GRASS_HOPPER));
-
-	// トリガーUIの登録
-	for (auto& w : mainSlot.set) { trigger->AddMain(w.first); }
-
-	//サブトリガー
-	
-	//「ハウンド」生成
-	subSlot.set.emplace(TriggerType::HOUND, new ShooterManager(
-		trans,
-		ShooterConfig::MakeHound(
-			[this]() { return lockOn.GetTargetId(); },
-			[this](int id) { return lockOn.GetPos(id); }),
-		[&]() { if (static_cast<STATE>(GetState()) == STATE::Idle) { AnimePlay(mainSlot.set.at(mainSlot.currentID)->GetIdleAnimeID()); } },
-		decreaseTrion));
-
-	// Jazzクラスの下位クラスとして登録する
-	AddChildActor(subSlot.set.at(TriggerType::HOUND));
-
-	//「旋空」生成
-	subSlot.set.emplace(TriggerType::SENKU, new Senku(trans, decreaseTrion));
-	// Jazzクラスの下位クラスとして登録する
-	AddChildActor(subSlot.set.at(TriggerType::SENKU));
-
-	// 武器を持つ手: メインスロットは右手、サブスロットは左手
-	for (auto& w : mainSlot.set) { w.second->SetHand(WeaponBase::HAND::Right); }
-	for (auto& w : subSlot.set) { w.second->SetHand(WeaponBase::HAND::Left); }
-
-	for (auto& w : subSlot.set) { trigger->AddSub(w.first); }
+	// 弧月と旋空は、攻撃の状態が参照するので、構成に入っていなくても作っておく
+	// (選べないので、見えないし使えない)
+	AddTrigger(mainSlot, TriggerType::KOGETSU, TriggerLoadout::SIDE::Main);
+	AddTrigger(subSlot, TriggerType::SENKU, TriggerLoadout::SIDE::Sub);
 
 	// ベイルアウト演出(撃破されるまでは何も描かない)
 	bailOut = new BailOut();
@@ -246,7 +203,7 @@ void Jazz::Load(void)
 	// 待機状態
 	AddState(
 		STATE::Idle,
-		new PlayerIdleState([&]() { AnimePlay(mainSlot.set.at(mainSlot.currentID)->GetIdleAnimeID()); })
+		new PlayerIdleState([this]() { PlayIdleAnime(); })
 	);
 
 	// 移動状態
@@ -374,6 +331,74 @@ void Jazz::Load(void)
 	RegisterStateTransition(STATE::GrasshopperJump, STATE::Senku);
 
 #pragma endregion
+}
+
+WeaponBase* Jazz::CreateTrigger(TriggerType type, TriggerLoadout::SIDE side)
+{
+	// 武器がトリオンを消費するときに呼ぶ関数
+	const auto decreaseTrion = [this](float value) { DecreaseTrion(value); };
+
+	// 弾の段階が変わった時に、待機アニメーションを合わせる関数
+	const auto playAnime = [this]() { if (static_cast<STATE>(GetState()) == STATE::Idle) { PlayIdleAnime(); } };
+
+	// 使うボタン
+	const KEY_TYPE key = side == TriggerLoadout::SIDE::Main ? KEY_TYPE::PlayerMain : KEY_TYPE::PlayerSub;
+
+	switch (type)
+	{
+	case TriggerType::KOGETSU:
+		return new Kogetsu(trans, -1, decreaseTrion);
+
+	case TriggerType::ASTEROID:
+	{
+		ShooterConfig config = ShooterConfig::MakeAsteroid();
+		config.advanceKey = key;
+		return new ShooterManager(trans, config, playAnime, decreaseTrion);
+	}
+
+	case TriggerType::HOUND:
+	{
+		ShooterConfig config = ShooterConfig::MakeHound(
+			[this]() { return lockOn.GetTargetId(); },
+			[this](int id) { return lockOn.GetPos(id); });
+		config.advanceKey = key;
+		return new ShooterManager(trans, config, playAnime, decreaseTrion);
+	}
+
+	case TriggerType::SHIELD:
+		return new AutoShield(trans, decreaseTrion);
+
+	case TriggerType::GRASS_HOPPER:
+		return new Grasshopper(trans, [this](bool isStraightUp) { OnGrasshopperLaunch(isStraightUp); }, decreaseTrion);
+
+	case TriggerType::SENKU:
+		return new Senku(trans, decreaseTrion);
+
+	default:
+		return nullptr;
+	}
+}
+
+void Jazz::AddTrigger(WeaponSlot& slot, TriggerType type, TriggerLoadout::SIDE side)
+{
+	if (slot.set.contains(type)) { return; }
+
+	WeaponBase* weapon = CreateTrigger(type, side);
+	if (weapon == nullptr) { return; }
+
+	// 武器を持つ手: メインは右手、サブは左手
+	weapon->SetHand(side == TriggerLoadout::SIDE::Main ? WeaponBase::HAND::Right : WeaponBase::HAND::Left);
+
+	// Jazzクラスの下位クラスとして登録する
+	slot.set.emplace(type, weapon);
+	AddChildActor(weapon);
+}
+
+void Jazz::PlayIdleAnime(void)
+{
+	const auto it = mainSlot.set.find(mainSlot.currentID);
+	if (it == mainSlot.set.end()) { AnimePlay(CHARACTER_ANIME::IDLE); }
+	else { AnimePlay(it->second->GetIdleAnimeID()); }
 }
 
 bool Jazz::IsVulnerable(void) const
@@ -504,13 +529,15 @@ void Jazz::SubInit(void)
 {
 	trans.pos = Vector3(0.0f, 0.0f, 0.0f);
 	trans.scale = GetParameterToVector3("Init", "Scale");
-	// サブ武器は、UIの先頭に表示しているハウンドを装備して始める
-	// (待機アニメはメイン武器に合わせるので、アニメ再生より先に行う)
-	SwitchWeapon(subSlot, trigger->GetSubTrigger(), TriggerType::HOUND);
+	// メインもサブも、一番上のトリガーを装備して始める
+	// (待機アニメはメイン武器に合わせるので、サブはアニメ再生より先に行う)
+	const std::vector<TriggerType> mains = trigger->GetMainTrigger();
+	const std::vector<TriggerType> subs = trigger->GetSubTrigger();
+	if (!subs.empty()) { SwitchWeapon(subSlot, subs, subs.front()); }
 
 	AnimePlay(CHARACTER_ANIME::IDLE);
 //	for (auto& w : mainSlot.set) { w.second->SetIsActive(false); }
-	SwitchWeapon(mainSlot, trigger->GetMainTrigger(), TriggerType::KOGETSU);
+	if (!mains.empty()) { SwitchWeapon(mainSlot, mains, mains.front()); }
 
 	// 生成演出の準備
 	if (spawnParams.frames > 0.0f)
@@ -553,8 +580,8 @@ void Jazz::SubUpdate(void)
 
 	if (isAim) { AimRotate(); }
 
-	// ハウンドを装備している間だけロックオンする
-	lockOn.Update(IsSub(TriggerType::HOUND) || IsMain(TriggerType::KOGETSU));
+	// ハウンドか弧月を装備している間だけロックオンする
+	lockOn.Update(IsSub(TriggerType::HOUND) || IsMain(TriggerType::HOUND) || IsMain(TriggerType::KOGETSU));
 }
 
 void Jazz::OnGrasshopperLaunch(bool isStraightUp)

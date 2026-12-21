@@ -87,20 +87,20 @@ void TitleScene::SubPostLoad(void)
 	Quit.pos = parameter.GetParameterToVector2I(PARAMETER_FILE, "QuitPos");
 	Quit.scale = parameter.GetParameter(PARAMETER_FILE, "QuitScale");
 
-	// フリーモードボタン
-	FreeMode.Load("Data/Image/Title/FreeMode_normal.png");
-	FreeMode.LoadSelected("Data/Image/Title/FreeMode_selected.png");
-	FreeMode.scale = parameter.IsParameterExist(PARAMETER_FILE, "FreeModeScale")
-		? parameter.GetParameter(PARAMETER_FILE, "FreeModeScale") : GameStart.scale;
-	if (parameter.IsParameterExist(PARAMETER_FILE, "FreeModePos")) {
-		FreeMode.pos = parameter.GetParameterToVector2I(PARAMETER_FILE, "FreeModePos");
+	// トリガー変更ボタン
+	TriggerSet.Load("Data/Image/Title/TriggerSet_normal.png");
+	TriggerSet.LoadSelected("Data/Image/Title/TriggerSet_selected.png");
+	TriggerSet.scale = parameter.IsParameterExist(PARAMETER_FILE, "TriggerSetScale")
+		? parameter.GetParameter(PARAMETER_FILE, "TriggerSetScale") : GameStart.scale;
+	if (parameter.IsParameterExist(PARAMETER_FILE, "TriggerSetPos")) {
+		TriggerSet.pos = parameter.GetParameterToVector2I(PARAMETER_FILE, "TriggerSetPos");
 	}
 	else {
 		// パラメーターが無ければ、ゲームスタートの下に入れて、残りのボタンを1つずつ下げる
 		const Vector2I start = GameStart.pos;
 		const int stepX = (Quit.pos.x - start.x) / 2;
 		const int stepY = (Quit.pos.y - start.y) / 2;
-		FreeMode.pos = Vector2I(start.x + stepX, start.y + stepY);
+		TriggerSet.pos = Vector2I(start.x + stepX, start.y + stepY);
 		Tutorial.pos = Vector2I(start.x + stepX * 2, start.y + stepY * 2);
 		Quit.pos = Vector2I(start.x + stepX * 3, start.y + stepY * 3);
 	}
@@ -166,7 +166,7 @@ void TitleScene::SubPostUpdate(void)
 	// 決定
 	if (Input::GetIns().GetInfo(KEY_TYPE::Enter).down) {
 		if (select == SELECT::GameStart) { SceneManager::GetIns().ChangeSceneFade(SCENE_ID::Game); }
-		else if (select == SELECT::FreeMode) { SceneManager::GetIns().ChangeSceneFade(SCENE_ID::Free); }
+		else if (select == SELECT::TriggerSet) { SceneManager::GetIns().ChangeSceneFade(SCENE_ID::TriggerSet); }
 		else if (select == SELECT::Tutorial) { SceneManager::GetIns().ChangeSceneFade(SCENE_ID::Tutorial); }
 		else { App::GetIns().GameEnd(); }
 	}
@@ -201,7 +201,7 @@ void TitleScene::SubUiDraw(void)
 	logoShader.DrawRota(titleLogo.pos.x, titleLogo.pos.y, titleLogo.scale, titleLogo.rotate, titleLogo.handle);
 	// 選択ボタンの描画
 	GameStart.DrawRota(select == SELECT::GameStart);
-	FreeMode.DrawRota(select == SELECT::FreeMode);
+	TriggerSet.DrawRota(select == SELECT::TriggerSet);
 	Tutorial.DrawRota(select == SELECT::Tutorial);
 	Quit.DrawRota(select == SELECT::Quit);
 
@@ -222,7 +222,7 @@ void TitleScene::SubPostRelease(void)
 	background.Release();
 	titleLogo.Release();
 	GameStart.Release();
-	FreeMode.Release();
+	TriggerSet.Release();
 	Tutorial.Release();
 	Quit.Release();
 

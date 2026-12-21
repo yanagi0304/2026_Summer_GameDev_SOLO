@@ -21,7 +21,8 @@
     <ClCompile Include="Src\Scene\GameClear\GameClearScene.cpp" />
     <ClCompile Include="Src\Scene\GameOver\GameOverScene.cpp" />
     <ClCompile Include="Src\Scene\Game\GameScene.cpp" />
-    <ClCompile Include="Src\Scene\Free\FreeScene.cpp" />
+    <ClCompile Include="Src\Scene\TriggerSet\TriggerSetScene.cpp" />
+    <ClCompile Include="Src\Object\Weapon\TriggerLoadout.cpp" />
     <ClCompile Include="Src\Scene\SceneManager.cpp" />
     <ClCompile Include="Src\Scene\Title\TitleScene.cpp" />
     <ClCompile Include="Src\Scene\Tutorial\TutorialScene.cpp" />
@@ -174,7 +175,8 @@
     <ClInclude Include="Src\Scene\GameClear\GameClearScene.h" />
     <ClInclude Include="Src\Scene\GameOver\GameOverScene.h" />
     <ClInclude Include="Src\Scene\Game\GameScene.h" />
-    <ClInclude Include="Src\Scene\Free\FreeScene.h" />
+    <ClInclude Include="Src\Scene\TriggerSet\TriggerSetScene.h" />
+    <ClInclude Include="Src\Object\Weapon\TriggerLoadout.h" />
     <ClInclude Include="Src\Scene\Common\GameDebugScene.h" />
     <ClInclude Include="Src\Scene\Game\Pause\GamePauseh.h" />
     <ClInclude Include="Src\Scene\SceneBase.h" />

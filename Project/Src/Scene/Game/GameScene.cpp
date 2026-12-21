@@ -85,6 +85,8 @@ void GameScene::SubPostLoad(void)
 
 	
 	Jazz* jazz = new Jazz();
+	// トリガー変更画面で選んだ構成で戦う
+	jazz->SetLoadout(TriggerLoadout::Selected());
 	operatorObject = jazz;
 	AddActor(operatorObject);
 	AddActor(new Stage("Data/Parameter/Stage/Stage/"));

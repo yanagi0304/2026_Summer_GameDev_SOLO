@@ -282,7 +282,8 @@ $(ProjectDir)Lib\Enet;</AdditionalLibraryDirectories>
     <ClCompile Include="Src\Scene\Common\Fade\FadeSceneBase.cpp" />
     <ClCompile Include="Src\Scene\GameOver\GameOverScene.cpp" />
     <ClCompile Include="Src\Scene\Game\GameScene.cpp" />
-    <ClCompile Include="Src\Scene\Free\FreeScene.cpp" />
+    <ClCompile Include="Src\Scene\TriggerSet\TriggerSetScene.cpp" />
+    <ClCompile Include="Src\Object\Weapon\TriggerLoadout.cpp" />
     <ClCompile Include="Src\Scene\SceneBase.cpp" />
     <ClCompile Include="Src\Scene\SceneManager.cpp" />
     <ClCompile Include="Src\Scene\Title\TitleScene.cpp" />
@@ -456,7 +457,8 @@ $(ProjectDir)Lib\Enet;</AdditionalLibraryDirectories>
     <ClInclude Include="Src\Scene\Common\Fade\FadeSceneBase.h" />
     <ClInclude Include="Src\Scene\GameOver\GameOverScene.h" />
     <ClInclude Include="Src\Scene\Game\GameScene.h" />
-    <ClInclude Include="Src\Scene\Free\FreeScene.h" />
+    <ClInclude Include="Src\Scene\TriggerSet\TriggerSetScene.h" />
+    <ClInclude Include="Src\Object\Weapon\TriggerLoadout.h" />
     <ClInclude Include="Src\Scene\Common\GameDebugScene.h" />
     <ClInclude Include="Src\Scene\Game\Pause\GamePauseh.h" />
     <ClInclude Include="Src\Scene\ActorUseDefine.h" />

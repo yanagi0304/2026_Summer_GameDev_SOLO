@@ -26,6 +26,9 @@ public:
 	std::vector<TriggerType> GetMainTrigger(void) const { return mainTrig_; }
 	std::vector<TriggerType> GetSubTrigger(void) const { return subTrig_; }
 
+	// 画面に出すトリガーの名前
+	static const char* TriggerToName(TriggerType trigger);
+
 	// 一覧全体の左端・上端(見出しを含む)・幅(トリオンのゲージを、この上にそろえて置く)
 	static constexpr float PanelLeft(void) { return MARGIN; }
 	static constexpr float PanelTop(void) { return Application::SCREEN_SIZE_Y - MARGIN - (HEADER_H + ROW_NUM * SLOT_H + (ROW_NUM - 1) * SLOT_GAP); }
@@ -85,9 +88,6 @@ private:
 	// 1列を描く
 	void DrawColumn(float x, float top, const char* label, KEY_TYPE key,
 		const std::vector<TriggerType>& triggers, int index, const Column& column)const;
-
-	// 画面に出すトリガーの名前
-	static const char* TriggerToName(TriggerType trigger);
 
 	// 現在の選択状態の参照（メイントリガー）
 	const int& mainCurrentIndex_;
